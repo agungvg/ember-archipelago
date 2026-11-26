@@ -196,7 +196,8 @@ export function createWorld(scene, seed = 1) {
     if (h < 3) tmp.copy(wetSand);
     else if (h < 2.5) tmp.copy(sand);
     else if (dv < 520) tmp.copy(basalt);
-    else if (slope > 0.8 || h > 105) tmp.copy(rock);
+    else if (h > 105 || slope > 1.15) tmp.copy(rock);
+    else if (slope > 0.8) tmp.copy(scrub).lerp(grassB, 0.35); // steep but vegetated valley walls, not bare brown rock
     else if (h > 55) tmp.copy(scrub);
     else tmp.copy(grassA).lerp(grassB, Math.max(0, Math.min(1, h / 60 + j)));
     const b = 1 + j;

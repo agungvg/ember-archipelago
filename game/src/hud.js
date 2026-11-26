@@ -3,7 +3,7 @@ import { ISLANDS, STRIP, VILLAGE } from './world.js';
 
 const $ = (id) => document.getElementById(id);
 const els = {};
-['mTitle', 'mObj', 'mSub', 'hdgTicks', 'hdgVal', 'windVal', 'viewVal', 'spdScaleTop', 'spdScaleBot',
+['mTitle', 'mObj', 'mSub', 'mPress', 'hdgTicks', 'hdgVal', 'windVal', 'viewVal', 'spdScaleTop', 'spdScaleBot',
  'spdVal', 'thrVal', 'altScaleTop', 'altScaleBot', 'altVal', 'aglVal', 'vsiVal', 'fuelBar', 'fuelPct', 'hullBar', 'hullPct',
  'gearChip', 'flapChip', 'gChip', 'warn', 'banner', 'bannerBig', 'bannerSub',
  'ckThr', 'ckFuel', 'ckHull', 'ckGear', 'ckFlp', 'toast',
@@ -114,29 +114,40 @@ function drawAttMini(v) {
   g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(C - 8, C); g.lineTo(C + 8, C); g.stroke();
 }
 
+function fmtClock(sec) {
+  const s = Math.max(0, Math.ceil(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
 function drawRadar(state, world, rings) {
   const cv = $('radar'); const g = cv.getContext('2d');
   const W = 150, S = W / 5200; // world 5200 m across
   g.clearRect(0, 0, W, W);
-  g.fillStyle = '#0a1a2a'; g.fillRect(0, 0, W, W);
+  g.fillStyle = '#0d2033'; g.fillRect(0, 0, W, W);
   const px = (x) => (x + 2600) * S, pz = (z) => (z + 2600) * S;
   for (const isl of ISLANDS) {
-    g.fillStyle = isl.kind === 'volcano' ? '#6a4a3a' : '#3a7a4a';
-    g.beginPath(); g.ellipse(px(isl.x), pz(isl.z), isl.r * S * 1.0, isl.r * S * 1.0, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = isl.kind === 'volcano' ? '#5a4038' : '#2a6a3e';
+    g.strokeStyle = isl.kind === 'volcano' ? '#8a6f5c' : '#d9b380';
+    g.lineWidth = 1.5;
+    g.beginPath(); g.ellipse(px(isl.x), pz(isl.z), isl.r * S * 0.92, isl.r * S * 0.92, 0, 0, Math.PI * 2); g.fill(); g.stroke();
   }
-  g.strokeStyle = '#ffd27a'; g.lineWidth = 2;
+  g.strokeStyle = '#ffd27a'; g.lineWidth = 2.5;
   g.beginPath(); g.moveTo(px(STRIP.x - 230), pz(STRIP.z)); g.lineTo(px(STRIP.x + 230), pz(STRIP.z)); g.stroke();
   g.fillStyle = '#ff9a2a';
   g.beginPath(); g.arc(px(VILLAGE.x), pz(VILLAGE.z), 3, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#ffd27a';
+  g.strokeStyle = '#fff'; g.lineWidth = 1;
+  g.beginPath(); g.arc(px(VILLAGE.x), pz(VILLAGE.z), 4.5, 0, Math.PI * 2); g.stroke();
   for (const r of (rings || [])) {
     if (!r.visible) continue;
-    g.beginPath(); g.arc(px(r.position.x), pz(r.position.z), 3.5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffd27a';
+    g.beginPath(); g.arc(px(r.position.x), pz(r.position.z), 3, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#0a1a2a'; g.lineWidth = 1;
+    g.beginPath(); g.arc(px(r.position.x), pz(r.position.z), 3, 0, Math.PI * 2); g.stroke();
   }
   const p = state.pos;
   g.save(); g.translate(px(p.x), pz(p.z)); g.rotate(Math.PI - state.hdg);
-  g.fillStyle = '#fff';
-  g.beginPath(); g.moveTo(0, -7); g.lineTo(5, 6); g.lineTo(-5, 6); g.closePath(); g.fill();
+  g.fillStyle = '#fff'; g.strokeStyle = '#0a1a2a'; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(0, -7); g.lineTo(5, 6); g.lineTo(-5, 6); g.closePath(); g.fill(); g.stroke();
   g.restore();
   g.strokeStyle = 'rgba(255,255,255,0.25)';
   g.beginPath(); g.arc(W / 2, W / 2, W / 2 - 2, 0, Math.PI * 2); g.stroke();
@@ -168,6 +179,9 @@ export function updateHUD(h, state, world, viewMode) {
   els.hdgVal.textContent = `HDG ${String(Math.round(h.hdg)).padStart(3, '0')}° ${['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(h.hdg / 45) % 8]}`;
   els.hdgTicks.textContent = [-30, -15, 0, 15, 30].map((o) => tickLabel(h.hdg + o)).join('   ');
   els.fuelBar.style.width = h.fuel + '%'; els.fuelPct.textContent = h.fuel + '%';
+  // low fuel reads red everywhere it appears: bar, % text, warning chip
+  els.fuelBar.style.background = h.fuel < 20 ? '#ff5040' : '#39c6ff';
+  els.fuelPct.style.color = h.fuel < 20 ? '#ff7a6a' : '';
   els.hullBar.style.width = h.hull + '%'; els.hullPct.textContent = h.hull + '%';
   els.gearChip.textContent = h.gear ? 'GEAR DN' : 'GEAR UP';
   els.flapChip.textContent = 'FLP ' + h.flaps;
@@ -196,9 +210,19 @@ export function updateHUD(h, state, world, viewMode) {
   // mission objective live counts
   const m = state.mission;
   if (m.type === 'rings' || m.type === 'nightrings') els.mObj.textContent = `${m.goal} (${state.rings}/${m.type === 'rings' ? 8 : 5})`;
-  else if (m.type === 'drop') els.mObj.textContent = `DROP SUPPLIES (${state.drops}/3)`;
+  else if (m.type === 'drop') els.mObj.textContent = `DROP SUPPLIES (${state.drops}/3) · FRONT ETA ${fmtClock(state.timer)}`;
   else if (m.type === 'rescue') els.mObj.textContent = state.pickedUp ? 'RETURN TO RWY 09' : 'LAND AT THE FAR FIELD';
   else if (m.type === 'stormland') els.mObj.textContent = `LAND BEFORE THE FRONT CLOSES · ${Math.ceil(state.timer)} S`;
+  // storm pressure line: front ETA + low fuel + G-limit, all from the same
+  // state the bars and gauges read, so the numbers can never disagree
+  if (m.weather === 'storm') {
+    const parts = [`STORM FRONT ETA ${fmtClock(state.timer)}`];
+    if (h.fuel < 25) parts.push(`LOW FUEL ${h.fuel}%`);
+    parts.push(`G ${h.g.toFixed(1)} / ${m.gLimit.toFixed(1)} LIMIT`);
+    els.mPress.textContent = (h.fuel < 20 ? '⚠ ' : '') + parts.join(' · ');
+    els.mPress.classList.toggle('hot', h.fuel < 20);
+    els.mPress.style.display = 'block';
+  } else els.mPress.style.display = 'none';
   // gauges
   drawGauge($('gAir'), 'air', { val: h.spdKt });
   drawGauge($('gAtt'), 'att', { roll: state.roll, pitch: state.pitch });

@@ -8,13 +8,13 @@ function propTexture() {
   const g = c.getContext('2d');
   const grad = g.createRadialGradient(128, 128, 6, 128, 128, 126);
   grad.addColorStop(0, 'rgba(200,205,210,0.0)');
-  grad.addColorStop(0.12, 'rgba(200,205,210,0.35)');
-  grad.addColorStop(0.45, 'rgba(190,195,200,0.16)');
-  grad.addColorStop(0.8, 'rgba(180,185,190,0.18)');
-  grad.addColorStop(1, 'rgba(170,175,180,0.05)');
+  grad.addColorStop(0.12, 'rgba(200,205,210,0.16)');
+  grad.addColorStop(0.45, 'rgba(190,195,200,0.08)');
+  grad.addColorStop(0.8, 'rgba(180,185,190,0.09)');
+  grad.addColorStop(1, 'rgba(170,175,180,0.03)');
   g.fillStyle = grad; g.beginPath(); g.arc(128, 128, 126, 0, Math.PI * 2); g.fill();
   // faint blade ghosts so the disc reads as a spinning prop
-  g.strokeStyle = 'rgba(120,125,130,0.25)'; g.lineWidth = 3;
+  g.strokeStyle = 'rgba(120,125,130,0.12)'; g.lineWidth = 2;
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2;
     g.beginPath(); g.moveTo(128, 128);
@@ -96,7 +96,7 @@ export function createPlane() {
     nac.rotation.x = Math.PI / 2; nac.position.set(s * 2.6, 0.05, 1.4); nac.castShadow = true;
     group.add(nac);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(1.55, 28),
-      new THREE.MeshBasicMaterial({ map: propTex, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
+      new THREE.MeshBasicMaterial({ map: propTex, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
     disc.position.set(s * 2.6, 0.05, 2.85);
     group.add(disc); props.push(disc);
     const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.7, 10), amber);

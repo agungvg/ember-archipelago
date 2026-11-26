@@ -19,6 +19,8 @@
   #mission .title { font-size: 15px; font-weight: 700; color: #ffd27a; letter-spacing: .04em; }
   #mission .obj { font-size: 13px; margin-top: 2px; }
   #mission .sub { font-size: 11px; color: #b9c8e8; margin-top: 4px; line-height: 1.45; }
+  #mission .press { font-size: 12px; font-weight: 700; color: #ffb63d; margin-top: 5px; line-height: 1.4; display: none; }
+  #mission .press.hot { color: #ff6a5a; }
   #hdgTape { top: 12px; left: 50%; transform: translateX(-50%); padding: 6px 12px; text-align: center; min-width: 300px; }
   #hdgTape .ticks { font-size: 11px; color: #9db8e8; letter-spacing: .18em; }
   #hdgTape .hdg { font-size: 15px; font-weight: 700; color: #7dffb0; margin-top: 2px; }
@@ -88,6 +90,25 @@
     border-radius: 8px; background: #ffb63d; color: #241300; font-size: 15px; font-weight: 800; cursor: pointer; }
   .btn.ghost { background: rgba(255,255,255,.12); color: #eef2ff; font-weight: 600; margin-left: 8px; }
   #debriefCard { width: 46%; max-width: 560px; }
+  #debrief.split { justify-content: flex-end; }
+  #debrief.split #debriefCard { margin: 8% 4% 0 0; }
+  /* campaign map panel (shot 4, left half) */
+  #mapPanel { position: fixed; left: 4%; top: 8%; z-index: 11; width: 44%; max-width: 560px; pointer-events: none; }
+  #mapCard { width: 100%; padding: 20px 22px; }
+  #mapCard h2 { margin: 0 0 2px; font-size: 19px; }
+  #mapCard .pilot { font-size: 12.5px; color: #b9c8e8; margin: 2px 0 10px; letter-spacing: .04em; }
+  #mapCard .pilot b { color: #ffd27a; }
+  .mapRows { display: grid; gap: 6px; }
+  .mapRow { display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+    padding: 7px 10px; border-radius: 7px; border: 1px solid rgba(150,195,255,.22);
+    background: rgba(255,255,255,.05); font-size: 14px; }
+  .mapRow.done { border-color: rgba(125,255,176,.45); }
+  .mapRow.next { border-color: #ffd27a; background: rgba(255,210,122,.12); }
+  .mapRow .nm { font-weight: 700; color: #fff; }
+  .mapRow .st { color: #a9bce6; font-size: 12px; white-space: nowrap; }
+  .mapRow .stars { color: #ffd27a; font-size: 15px; letter-spacing: .08em; white-space: nowrap; }
+  .mapRow .stars .off { color: #5a6a8a; }
+  #mapCard .mapFoot { font-size: 12.5px; color: #ffd27a; margin: 10px 0 0; font-weight: 700; }
   .grade { font-size: 56px; font-weight: 900; color: #ffd27a; line-height: 1; }
   .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; font-size: 13.5px; margin-top: 12px; }
   .stats div { display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,.08); padding: 3px 0; }
@@ -105,7 +126,8 @@
 <div id="hud">
   <div id="mission" class="hud panel"><div class="title" id="mTitle">SORTIE 01 · CALDERA RING RUN</div>
     <div class="obj" id="mObj">FLY THROUGH RINGS (0/8)</div>
-    <div class="sub" id="mSub">GOLDEN HOUR · PILOT ARUN "EMBER" · CENDRAWASIH-7</div></div>
+    <div class="sub" id="mSub">GOLDEN HOUR · PILOT ARUN "EMBER" · CENDRAWASIH-7</div>
+    <div class="press" id="mPress"></div></div>
   <div id="hdgTape" class="hud panel"><div class="ticks" id="hdgTicks">33&nbsp;&nbsp;N&nbsp;&nbsp;03&nbsp;&nbsp;06&nbsp;&nbsp;E&nbsp;&nbsp;12</div>
     <div class="hdg" id="hdgVal">HDG 083° E</div></div>
   <div id="windBox" class="hud panel"><span id="windVal">WIND 5 KT</span> · <span id="viewVal">CHASE (C)</span><br>KEYS / WHEEL (V) · HELP (H)</div>
@@ -168,6 +190,23 @@
     <div class="sorties" id="sortieList"></div>
     <p class="keys"><b>W/S</b> throttle · <b>←/→</b> bank · <b>↑/↓</b> pitch · <b>mouse drag</b> steer · <b>C</b> chase/cockpit · <b>G</b> gear · <b>F</b> flaps · <b>Space</b> drop · <b>R</b> restart · <b>H</b> help · <b>P</b> pause</p>
     <button class="btn" id="flyBtn">FLY SORTIE 1 ▸</button>
+  </div>
+</div>
+
+<!-- campaign map (shot 4: map left, debrief right) -->
+<div id="mapPanel" style="display:none">
+  <div class="card" id="mapCard">
+    <h2>CAMPAIGN MAP · EMBER ARCHIPELAGO</h2>
+    <p class="pilot">PILOT ARUN "EMBER" · <b>6 / 18 STARS</b> · 2 / 6 SORTIES FLOWN · BEST GRADE <b>S</b></p>
+    <div class="mapRows">
+      <div class="mapRow done"><span class="nm">01 · CALDERA RING RUN</span><span class="stars">★★★</span><span class="st">DONE</span></div>
+      <div class="mapRow done"><span class="nm">02 · ISLAND LANDING</span><span class="stars">★★★</span><span class="st">DONE · S</span></div>
+      <div class="mapRow next"><span class="nm">03 · SUPPLY DROP</span><span class="stars">☆☆☆</span><span class="st">NEXT ▸</span></div>
+      <div class="mapRow"><span class="nm">04 · THE QUIET PASSENGER</span><span class="stars">☆☆☆</span><span class="st">LOCKED</span></div>
+      <div class="mapRow"><span class="nm">05 · NIGHT PATROL</span><span class="stars">☆☆☆</span><span class="st">LOCKED</span></div>
+      <div class="mapRow"><span class="nm">06 · STORM WINDOW</span><span class="stars">☆☆☆</span><span class="st">LOCKED</span></div>
+    </div>
+    <p class="mapFoot">NEXT: SORTIE 03 — SUPPLY DROP · 3 DROPS BEFORE THE FRONT CLOSES</p>
   </div>
 </div>
 

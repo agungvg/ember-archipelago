@@ -28,6 +28,11 @@ export function applyShot(name, ctx) {
     flight.reset(2);
     s.pos.set(-150, 150, 350); s.hdg = 2.28; s.speed = 58; s.throttle = 0.68;
     s.roll = 0.12;
+    // pressure is visible, not just coded: fuel already low (14%), the
+    // front 2:48 out (timer 168 of 300, 132 s flown), hull worn to 88%.
+    // HUD bar, % text, fuel gauge, warning chip and pressure line all read
+    // this same state, so the numbers agree everywhere.
+    s.fuel = 14; s.hull = 88; s.timer = 168; s.time = 132;
     // lightning frozen at flash peak: strike ~130 m ahead-left of the plane,
     // toward the village, so the bolt + lit clouds are in frame at capture
     const fx = Math.sin(s.hdg), fz = Math.cos(s.hdg);
@@ -42,12 +47,21 @@ export function applyShot(name, ctx) {
     s.phase = 'done'; s.landScore = 92; s.score = 11850; s.fuel = 69; s.hull = 96;
     s.peakG = 1.2; s.time = 214; s.rings = 0; s.sinkAtTouch = 210; s.centreAtTouch = 3;
     // parked on the strip, nose east; camera west of the strip looking east
-    // into the sunset, plane fully visible beside the card
-    s.pos.set(STRIP.x, 14.1, STRIP.z); s.hdg = Math.PI / 2; s.speed = 0; s.throttle = 0;
+    // into the sunset, plane fully visible beside the card. Parked west of
+    // centre (x 220, not 250) so it lands in the open band below the map
+    // card instead of hiding behind the debrief card's left edge.
+    s.pos.set(220, 14.1, STRIP.z); s.hdg = Math.PI / 2; s.speed = 0; s.throttle = 0;
     s.gear = true; s.pitch = 0; s.roll = 0;
     world.setPreset('dusk');
     setView('debrief');
     ctx.hudVisible(false);
+    // campaign map left + debrief card right (split layout); the parked
+    // plane stays visible in the dusk gap below the two cards
+    document.getElementById('mapPanel').style.display = 'block';
+    // inline justify-content beats the stylesheet .split rule, so set it
+    // here too: debrief goes right, map stays left, no overlap
+    document.getElementById('debrief').style.justifyContent = 'flex-end';
+    document.getElementById('debrief').classList.add('split');
     showDebrief();
   }
   return name;

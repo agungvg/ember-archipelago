@@ -51,6 +51,10 @@ scene.add(planeObj.group);
 // keeps its teal/white livery readable without lighting the whole scene.
 const rim = new THREE.DirectionalLight(0x9ab8ff, 0);
 scene.add(rim); scene.add(rim.target);
+// Golden-hour chase fill: warm light from the camera side so the plane's
+// camera-facing rear is lit, not backlit dark against the sun.
+const fill = new THREE.DirectionalLight(0xffc080, 0);
+scene.add(fill); scene.add(fill.target);
 const flight = createFlight(world);
 const rain = createRain(scene);
 const lightning = createLightning(scene, mulberry32(seed));
@@ -72,6 +76,9 @@ const $ = (id) => document.getElementById(id);
 function hideOverlays() {
   $('menu').style.display = 'none';
   $('debrief').style.display = 'none';
+  $('debrief').style.justifyContent = 'flex-start';
+  $('debrief').classList.remove('split');
+  $('mapPanel').style.display = 'none';
   $('helpCard').style.display = 'none';
 }
 function hudVisible(v) {
@@ -194,8 +201,10 @@ if (shotMode) {
   rain.lines.visible = flight.state.mission.weather === 'storm';
   setMissionCard(flight.state.mission);
   if (shotName === 'map-debrief') {
-    camera.position.set(160, 22, -80);
-    camera.lookAt(240, 13, -190);
+    // closer + aimed above the parked plane, so the plane reads large in
+    // the dusk band below the map (left) and debrief (right) cards
+    camera.position.set(185, 20, -100);
+    camera.lookAt(250, 30, -150);
   }
 } else {
   flight.state.phase = 'menu';
@@ -248,6 +257,13 @@ function animate() {
     rim.target.position.copy(s.pos);
     rim.target.updateMatrixWorld();
   }
+  // golden-hour chase fill: warm light from the camera side, chase only
+  fill.intensity = (s.mission.weather !== 'storm' && viewMode === 'chase' && s.phase !== 'menu') ? 1.1 : 0;
+  if (fill.intensity > 0) {
+    fill.position.copy(camera.position);
+    fill.target.position.copy(s.pos);
+    fill.target.updateMatrixWorld();
+  }
   // lightning: random strikes ahead of the plane while the mission weather
   // is storm; in shot mode the strike is frozen at flash peak by shots.js
   if (!shotMode && s.mission.weather === 'storm' && s.phase === 'flying') {
@@ -272,15 +288,17 @@ function animate() {
     camTarget.copy(s.pos).addScaledVector(fwd, 120).add(new THREE.Vector3(0, -4 + s.pitch * 40, 0));
     camera.lookAt(camTarget);
   } else if (shotMode && shotName === 'map-debrief') {
-    camera.position.set(160, 22, -80);
-    camera.lookAt(240, 13, -190);
+    camera.position.set(185, 20, -100);
+    camera.lookAt(250, 30, -150);
   } else if (s.phase === 'done' || s.phase === 'landed' || s.phase === 'crashed') {
     const a = t * 0.12;
     camera.position.set(s.pos.x + Math.cos(a) * 34, s.pos.y + 12, s.pos.z + Math.sin(a) * 34);
     camera.lookAt(s.pos.x, s.pos.y + 2, s.pos.z);
   } else {
+    // chase camera closer than the brief's first pass: the plane was small
+    // and backlit on the cover, so it sits ~1.4x larger in frame now
     const desired = new THREE.Vector3().copy(s.pos)
-      .addScaledVector(fwd, -26).addScaledVector(right, 7).add(new THREE.Vector3(0, 7, 0));
+      .addScaledVector(fwd, -19).addScaledVector(right, 5).add(new THREE.Vector3(0, 5.5, 0));
     if (!camSnapped) { camera.position.copy(desired); camSnapped = true; }
     else camera.position.lerp(desired, 1 - Math.exp(-dt * 4.5));
     camTarget.copy(s.pos).addScaledVector(fwd, 34).add(new THREE.Vector3(0, 1.5, 0));
