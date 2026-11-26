@@ -19,7 +19,14 @@ window.__errors = [];
 window.addEventListener('error', (e) => window.__errors.push(String(e.message || e.error)));
 window.__frameTimes = [];
 window.__perf = { p50: 0, p95: 0, n: 0 };
-// debug hook: plane screen position (NDC) for shot verification
+// debug hook: drop-marker screen position (NDC) for shot verification
+window.__dropScreen = () => {
+  const v = world.beamGroup.position.clone(); v.y += 6;
+  v.project(camera);
+  return { x: +v.x.toFixed(3), y: +v.y.toFixed(3), z: +v.z.toFixed(3),
+           pos: world.beamGroup.position.toArray().map(n => +n.toFixed(1)),
+           vis: world.beamGroup.visible };
+};
 window.__planeScreen = () => {
   const v = planeObj.group.position.clone().project(camera);
   return { x: +v.x.toFixed(3), y: +v.y.toFixed(3), z: +v.z.toFixed(3),
@@ -92,6 +99,10 @@ function setView(v) {
   // fuel box and radar would overlap the gauge labels
   $('fuelBox').style.display = v === 'cockpit' ? 'none' : '';
   $('radarBox').style.display = v === 'cockpit' ? 'none' : '';
+  // the taller (37%) cockpit panel reaches up to where the side tapes end,
+  // so in cockpit the tapes ride higher and clear the switch row + chips
+  $('spdTape').style.top = v === 'cockpit' ? '42%' : '';
+  $('altTape').style.top = v === 'cockpit' ? '42%' : '';
 }
 
 function buildMenu() {

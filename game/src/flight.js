@@ -26,7 +26,7 @@ export const MISSIONS = [
     gLimit: 2.5, weather: 'night', timer: 0,
     start: { x: -650, y: 70, z: 1250, hdg: 2.11, speed: 58, throttle: 0.68 } },
   { id: 5, name: 'STORM WINDOW', goal: 'LAND BEFORE THE FRONT CLOSES', type: 'stormland',
-    brief: 'Rain, gusts and a closing front. Follow the gold beam to the strip and land before the timer runs out.',
+    brief: 'Rain, gusts and a closing front. Follow the ground beacon to the strip and land before the timer runs out.',
     gLimit: 2.0, weather: 'storm', timer: 240,
     start: { x: -900, y: 170, z: 500, hdg: 2.08, speed: 62, throttle: 0.72 } },
 ];

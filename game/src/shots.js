@@ -26,8 +26,14 @@ export function applyShot(name, ctx) {
     ctx.hudVisible(true);
   } else if (name === 'storm-drop') {
     flight.reset(2);
-    s.pos.set(-150, 150, 350); s.hdg = 2.28; s.speed = 58; s.throttle = 0.68;
-    s.roll = 0.12;
+    // lower + further out than the first pass (was -150, 150, 350): at 150 m
+    // the village floor sat ~38 deg below the horizon, past the frame's
+    // bottom edge, so the ground drop marker was off-screen and only the
+    // old beam's top showed. At 100 m and ~178 m out the village floor is
+    // ~24 deg down — inside the frame, below the plane.
+    s.pos.set(-140, 100, 380); s.hdg = 2.28; s.speed = 58; s.throttle = 0.68;
+    // gust bank: the plane flies visibly banked into the gale, not level
+    s.roll = 0.22;
     // pressure is visible, not just coded: fuel already low (14%), the
     // front 2:48 out (timer 168 of 300, 132 s flown), hull worn to 88%.
     // HUD bar, % text, fuel gauge, warning chip and pressure line all read

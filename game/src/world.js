@@ -114,9 +114,9 @@ const SKY_PRESETS = {
     // TRUE storm dark: near-black blue zenith, dark slate mid, NO orange
     // horizon — the old warm preset + flash wash is why the storm shot
     // read as a pale pink day instead of a thunderstorm.
-    zenith: new THREE.Color(0x0e0d1f), mid: new THREE.Color(0x232034),
-    horizon: new THREE.Color(0x3a3348), fog: new THREE.Color(0x2a2836),
-    fogDensity: 0.0011, sunI: 0.25, hemiI: 0.35, exposure: 0.9, cloudTint: 0x2e2c3e, cloudOp: 0.85,
+    zenith: new THREE.Color(0x08070f), mid: new THREE.Color(0x181425),
+    horizon: new THREE.Color(0x241f30), fog: new THREE.Color(0x1a1822),
+    fogDensity: 0.0011, sunI: 0.15, hemiI: 0.28, exposure: 0.9, cloudTint: 0x232030, cloudOp: 0.85,
   },
 };
 
@@ -296,7 +296,7 @@ export function createWorld(scene, seed = 1) {
   const stormGroup = new THREE.Group();
   for (let i = 0; i < 16; i++) {
     const m = new THREE.SpriteMaterial({
-      map: blobTex, color: 0x23222e, transparent: true, opacity: 0.85, fog: false, depthWrite: false,
+      map: blobTex, color: 0x191820, transparent: true, opacity: 0.85, fog: false, depthWrite: false,
     });
     const s = new THREE.Sprite(m);
     s.position.set((rng() - 0.5) * 3600, 240 + rng() * 200, (rng() - 0.5) * 3600);
@@ -346,6 +346,22 @@ export function createWorld(scene, seed = 1) {
   trunks.instanceMatrix.needsUpdate = true;
   canopies.instanceMatrix.needsUpdate = true;
   scene.add(trunks); scene.add(canopies);
+
+  // wind lean: in a storm every tree bends ~10 deg downwind; upright otherwise.
+  // Recomposes the same instanced matrices with a lean quaternion premultiplied.
+  const leanQ = new THREE.Quaternion();
+  function applyTreeLean(lean) {
+    leanQ.setFromEuler(new THREE.Euler(0, 0, -lean));
+    treeSpots.forEach(([x, h, z, s, rot], i) => {
+      q.setFromAxisAngle(up, rot).premultiply(leanQ);
+      m4.compose(new THREE.Vector3(x, h + 2.2 * s, z), q, new THREE.Vector3(s, s, s));
+      trunks.setMatrixAt(i, m4);
+      m4.compose(new THREE.Vector3(x, h + (4.5 + 4.2) * s, z), q, new THREE.Vector3(s, s, s));
+      canopies.setMatrixAt(i, m4);
+    });
+    trunks.instanceMatrix.needsUpdate = true;
+    canopies.instanceMatrix.needsUpdate = true;
+  }
 
   // ---- village: instanced houses with varied roof colours ----
   const houseSpots = [];
@@ -533,24 +549,52 @@ export function createWorld(scene, seed = 1) {
   for (const p of ringPaths.ringRun) rings.push(makeRing(...p));
   const nightRings = ringPaths.night.map((p) => makeRing(...p));
 
-  // ---- gold drop beam over the village ----
-  // SHORT + NARROW + DIM on purpose: the old 260 m pillar dominated the
-  // storm frame and read as a second lightning bolt. The beam marks the
-  // drop zone; the lightning is the star of the storm shot.
-  const beamGroup = new THREE.Group();
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 2.0, 110, 16, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xffc040, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
-  beam.position.y = 55; beamGroup.add(beam);
-  const beamCore = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.9, 110, 12, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
-  beamCore.position.y = 55; beamGroup.add(beamCore);
-  const beamGlow = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: glowTex, color: 0xffc050, transparent: true, opacity: 0.28, depthWrite: false,
+  // ---- drop-zone marker over the village: GROUND ONLY, no light column ----
+  // The old vertical beam read as a lightsaber / second lightning bolt, so
+  // it is gone entirely: no cylinder, no core, no glow pillar. The drop
+  // zone is marked on the ground alone — a flat painted ring, a supply
+  // crate sitting on the dirt, a small blinking beacon, thin smoke.
+  const dropGroup = new THREE.Group();
+  const dropY = heightAt(VILLAGE.x, VILLAGE.z);
+  const dropRing = new THREE.Mesh(new THREE.RingGeometry(10, 14, 32),
+    new THREE.MeshBasicMaterial({ color: 0xffb63d, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+  dropRing.rotation.x = -Math.PI / 2; dropRing.position.y = 1.0; dropGroup.add(dropRing);
+  const crate = new THREE.Mesh(new THREE.BoxGeometry(11, 6, 11),
+    new THREE.MeshStandardMaterial({ color: 0xd08020, roughness: 0.85 }));
+  crate.position.y = 3; crate.castShadow = true; dropGroup.add(crate);
+  const crateLid = new THREE.Mesh(new THREE.BoxGeometry(11.6, 1.1, 11.6),
+    new THREE.MeshStandardMaterial({ color: 0xf2e6c8, roughness: 0.85 }));
+  crateLid.position.y = 6.5; dropGroup.add(crateLid);
+  const strapMat = new THREE.MeshStandardMaterial({ color: 0x3a2a10, roughness: 0.9 });
+  for (const [w, d, px, pz] of [[1.6, 12, 0, 0], [12, 1.6, 0, 0]]) {
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(w, 0.5, d), strapMat);
+    strap.position.set(px, 7.2, pz); dropGroup.add(strap);
+  }
+  const beaconPole = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 10, 6),
+    new THREE.MeshStandardMaterial({ color: 0x4a4a52, roughness: 0.7 }));
+  beaconPole.position.set(16, 5, 0); dropGroup.add(beaconPole);
+  const beaconMat = new THREE.MeshStandardMaterial({
+    color: 0x881111, emissive: 0xff2222, emissiveIntensity: 2, roughness: 0.4,
+  });
+  const beaconLamp = new THREE.Mesh(new THREE.SphereGeometry(1.5, 10, 8), beaconMat);
+  beaconLamp.position.set(16, 10.4, 0); dropGroup.add(beaconLamp);
+  const beaconGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTex, color: 0xff4444, transparent: true, opacity: 0.6, depthWrite: false,
   }));
-  beamGlow.scale.set(26, 26, 1); beamGlow.position.y = 12; beamGroup.add(beamGlow);
-  beamGroup.position.set(VILLAGE.x, heightAt(VILLAGE.x, VILLAGE.z), VILLAGE.z);
-  beamGroup.visible = false;
-  scene.add(beamGroup);
+  beaconGlow.scale.set(26, 26, 1); beaconGlow.position.set(16, 10.4, 0); dropGroup.add(beaconGlow);
+  const dropSmoke = [];
+  for (let i = 0; i < 3; i++) {
+    const m = new THREE.SpriteMaterial({
+      map: blobTex, color: 0x9aa0a8, transparent: true, opacity: 0.3, depthWrite: false, fog: false,
+    });
+    const s = new THREE.Sprite(m);
+    s.position.set(-6 + i * 6, 9 + i * 8, 4 - i * 4);
+    s.scale.set(22 + i * 8, 12 + i * 5, 1);
+    dropSmoke.push(s); dropGroup.add(s);
+  }
+  dropGroup.position.set(VILLAGE.x, dropY, VILLAGE.z);
+  dropGroup.visible = false;
+  scene.add(dropGroup);
 
   // warm apron floodlight over the strip — only on in the dusk preset
   // (the debrief shot): the parked plane is backlit at dusk, so without
@@ -567,33 +611,36 @@ export function createWorld(scene, seed = 1) {
     zenith: SKY_PRESETS.golden.zenith.clone(), mid: SKY_PRESETS.golden.mid.clone(),
     horizon: SKY_PRESETS.golden.horizon.clone(), fog: SKY_PRESETS.golden.fog.clone(),
     cloud: new THREE.Color(SKY_PRESETS.golden.cloudTint),
-    stormCloud: new THREE.Color(0x23222e), // storm masses keep their own dark base
+    stormCloud: new THREE.Color(0x191820), // storm masses keep their own dark base
     sunI: SKY_PRESETS.golden.sunI, hemiI: SKY_PRESETS.golden.hemiI,
   };
   const WHITE = new THREE.Color(0xffffff);
   const FLASH_TINT = new THREE.Color(0x8a90b8); // cool slate-blue, NOT white
   function flash(f) {
-    // In a storm the flash lights the clouds from within but the sky stays
-    // DARK — the old white wash (lerp 0.55 toward white + sun +2) is what
-    // turned the storm shot into a pale pink day at flash peak.
+    // In a storm the flash lights the bolt and the clouds from within but
+    // the sky stays DARK — even the reduced wash still lifted the whole
+    // frame toward grey at flash peak, so the storm lerps are cut again
+    // (sky 0.16, clouds 0.22): the bolt stays the bright thing, not the sky.
     f = Math.max(0, Math.min(1, f));
     const isStorm = presetName === 'storm';
     const tint = isStorm ? FLASH_TINT : WHITE;
-    const skyLerp = isStorm ? 0.35 : 0.55;
+    const skyLerp = isStorm ? 0.16 : 0.55;
     skyUniforms.zenith.value.copy(baseSky.zenith).lerp(tint, f * skyLerp);
     skyUniforms.mid.value.copy(baseSky.mid).lerp(tint, f * skyLerp);
-    skyUniforms.horizon.value.copy(baseSky.horizon).lerp(tint, f * (isStorm ? 0.3 : 0.5));
-    scene.fog.color.copy(baseSky.fog).lerp(tint, f * (isStorm ? 0.25 : 0.4));
-    sun.intensity = baseSky.sunI + f * (isStorm ? 0.4 : 2.0);
-    hemi.intensity = baseSky.hemiI + f * (isStorm ? 0.3 : 1.4);
+    skyUniforms.horizon.value.copy(baseSky.horizon).lerp(tint, f * (isStorm ? 0.12 : 0.5));
+    scene.fog.color.copy(baseSky.fog).lerp(tint, f * (isStorm ? 0.10 : 0.4));
+    sun.intensity = baseSky.sunI + f * (isStorm ? 0.15 : 2.0);
+    hemi.intensity = baseSky.hemiI + f * (isStorm ? 0.12 : 1.4);
     for (const c of clouds) for (const s of c.children) s.material.color.copy(baseSky.cloud).lerp(tint, f * 0.5);
-    for (const s of stormGroup.children) s.material.color.copy(baseSky.stormCloud).lerp(tint, f * (isStorm ? 0.5 : 0.45));
+    for (const s of stormGroup.children) s.material.color.copy(baseSky.stormCloud).lerp(tint, f * (isStorm ? 0.22 : 0.45));
   }
   function setPreset(name) {
     presetName = name;
     const p = SKY_PRESETS[name] || SKY_PRESETS.golden;
+    const isStorm = name === 'storm';
     baseSky.zenith.copy(p.zenith); baseSky.mid.copy(p.mid); baseSky.horizon.copy(p.horizon);
     baseSky.fog.copy(p.fog); baseSky.cloud.setHex(p.cloudTint);
+    baseSky.stormCloud.setHex(isStorm ? 0x191820 : 0x23222e);
     baseSky.sunI = p.sunI; baseSky.hemiI = p.hemiI;
     skyUniforms.zenith.value.copy(p.zenith);
     skyUniforms.mid.value.copy(p.mid);
@@ -608,6 +655,23 @@ export function createWorld(scene, seed = 1) {
     // the environment map is baked from the golden sky; in a storm it must
     // not keep flooding the scene with golden-hour ambient light
     scene.environmentIntensity = (name === 'storm') ? 0.15 : 0.6;
+    // storm ground must match the black sky: bright green terrain against
+    // a near-black sky was the other half of the mismatch, so the ground
+    // materials are darkened (multiplied from their own base colours) and
+    // the trees lean downwind while the storm preset is active.
+    if (!setPreset._bases) setPreset._bases = {
+      terrain: terrain.material.color.clone(), canopy: canopyMat.color.clone(),
+      trunk: trunkMat.color.clone(), walls: walls.material.color.clone(),
+      roofs: roofs.material.color.clone(), river: river.material.color.clone(),
+    };
+    const b = setPreset._bases, f = isStorm ? 0.45 : 1;
+    terrain.material.color.copy(b.terrain).multiplyScalar(f);
+    canopyMat.color.copy(b.canopy).multiplyScalar(isStorm ? 0.5 : 1);
+    trunkMat.color.copy(b.trunk).multiplyScalar(isStorm ? 0.6 : 1);
+    walls.material.color.copy(b.walls).multiplyScalar(isStorm ? 0.55 : 1);
+    roofs.material.color.copy(b.roofs).multiplyScalar(isStorm ? 0.55 : 1);
+    river.material.color.copy(b.river).multiplyScalar(isStorm ? 0.6 : 1);
+    applyTreeLean(isStorm ? 0.22 : 0);
     stormGroup.visible = (name === 'storm');
     villageLights.material.opacity = (name === 'night' || name === 'dusk' || name === 'storm') ? 0.95 : 0.15;
     parkLight.intensity = (name === 'dusk') ? 3500 : 0;
@@ -629,13 +693,21 @@ export function createWorld(scene, seed = 1) {
       grp.position.x += grp.userData.speed * dt;
       if (grp.position.x > 3200) grp.position.x = -3200;
     }
-    for (const hub of turbineHubs) hub.rotation.z += dt * 1.6;
+    for (const hub of turbineHubs) hub.rotation.z += dt * (presetName === 'storm' ? 3.6 : 1.6);
     for (let i = 0; i < smokeSprites.length; i++) {
       const s = smokeSprites[i];
       s.position.y += dt * 3;
       if (s.position.y > heightAt(2200, -2000) + 320) s.position.y = heightAt(2200, -2000) + 40;
     }
-    beamGroup.rotation.y += dt * 0.4;
+    // drop beacon blinks; drop smoke rises thin and loops
+    const pulse = 0.5 + 0.5 * Math.sin(t * 4.5);
+    beaconMat.emissiveIntensity = 0.8 + pulse * 2.6;
+    beaconGlow.material.opacity = 0.25 + pulse * 0.55;
+    for (const s of dropSmoke) {
+      s.position.y += dt * 1.6;
+      if (s.position.y > 28) s.position.y = 6;
+      s.material.opacity = 0.26 * (1 - (s.position.y - 6) / 24);
+    }
   }
 
   function showRings(list) {
@@ -653,7 +725,7 @@ export function createWorld(scene, seed = 1) {
 
   return {
     sunDir, heightAt, setPreset, flash, update, showRings, showNightRings, hideRings,
-    rings, nightRings, beamGroup, stripGroup, villageLights,
+    rings, nightRings, beamGroup: dropGroup, stripGroup, villageLights,
     get preset() { return presetName; },
     buildEnvironment(renderer) {
       const pmrem = new THREE.PMREMGenerator(renderer);
