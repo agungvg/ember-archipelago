@@ -46,6 +46,11 @@ scene.environment = world.buildEnvironment(renderer);
 
 const planeObj = createPlane();
 scene.add(planeObj.group);
+// Storm rim light: a cool fill from the camera side, storm-only. In a dark
+// storm sky the plane would otherwise read as a black silhouette; this
+// keeps its teal/white livery readable without lighting the whole scene.
+const rim = new THREE.DirectionalLight(0x9ab8ff, 0);
+scene.add(rim); scene.add(rim.target);
 const flight = createFlight(world);
 const rain = createRain(scene);
 const lightning = createLightning(scene, mulberry32(seed));
@@ -236,6 +241,13 @@ function animate() {
 
   world.update(dt, t, s.pos);
   rain.update(dt, camera.position);
+  // storm rim light follows the camera, aimed at the plane
+  rim.intensity = (s.mission.weather === 'storm') ? 1.6 : 0;
+  if (rim.intensity > 0) {
+    rim.position.copy(camera.position);
+    rim.target.position.copy(s.pos);
+    rim.target.updateMatrixWorld();
+  }
   // lightning: random strikes ahead of the plane while the mission weather
   // is storm; in shot mode the strike is frozen at flash peak by shots.js
   if (!shotMode && s.mission.weather === 'storm' && s.phase === 'flying') {

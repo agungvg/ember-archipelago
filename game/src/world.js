@@ -111,9 +111,12 @@ const SKY_PRESETS = {
     fogDensity: 0.0006, sunI: 0.7, hemiI: 0.35, exposure: 0.95, cloudTint: 0x8a7aa8, cloudOp: 0.55,
   },
   storm: {
-    zenith: new THREE.Color(0x3a3a55), mid: new THREE.Color(0x6a5a68),
-    horizon: new THREE.Color(0xc08058), fog: new THREE.Color(0xa08070),
-    fogDensity: 0.0007, sunI: 1.4, hemiI: 0.9, exposure: 1.0, cloudTint: 0x6a6a7a, cloudOp: 0.9,
+    // TRUE storm dark: near-black blue zenith, dark slate mid, NO orange
+    // horizon — the old warm preset + flash wash is why the storm shot
+    // read as a pale pink day instead of a thunderstorm.
+    zenith: new THREE.Color(0x0e0d1f), mid: new THREE.Color(0x232034),
+    horizon: new THREE.Color(0x3a3348), fog: new THREE.Color(0x2a2836),
+    fogDensity: 0.0011, sunI: 0.25, hemiI: 0.35, exposure: 0.9, cloudTint: 0x2e2c3e, cloudOp: 0.85,
   },
 };
 
@@ -136,8 +139,11 @@ export function createWorld(scene, seed = 1) {
   scene.add(hemi);
 
   // ---- sky dome: 3-stop gradient + visible sun disc + halo ----
+  // sunVis kills the disc/halo/glow in storm: a thunderstorm sky has the
+  // sun behind the cloud deck, never a bright disc in frame.
   const skyUniforms = {
     sunDir: { value: sunDir.clone() },
+    sunVis: { value: 1.0 },
     zenith: { value: new THREE.Color(0x3a2a6e) },
     mid: { value: new THREE.Color(0xe86a8a) },
     horizon: { value: new THREE.Color(0xff9e46) },
@@ -150,16 +156,16 @@ export function createWorld(scene, seed = 1) {
       vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position);
         vec4 mv = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `
-        uniform vec3 sunDir, zenith, mid, horizon; varying vec3 vDir;
+        uniform vec3 sunDir, zenith, mid, horizon; uniform float sunVis; varying vec3 vDir;
         void main(){
           float y = clamp(vDir.y, -0.08, 1.0);
           vec3 col = mix(horizon, mid, smoothstep(0.0, 0.18, y));
           col = mix(col, zenith, smoothstep(0.12, 0.42, y));
           float d = max(dot(normalize(vDir), normalize(sunDir)), 0.0);
-          col += vec3(1.0, 0.75, 0.45) * pow(d, 350.0) * 0.9;    // halo
-          col += vec3(1.0, 0.6, 0.3) * pow(d, 24.0) * 0.22;     // wide glow
-          col += vec3(1.0, 0.85, 0.55) * pow(d, 8.0) * 0.30;    // warm wash around the sun
-          col += vec3(1.0, 0.95, 0.8) * smoothstep(0.9995, 0.9998, d) * 2.2; // disc
+          col += vec3(1.0, 0.75, 0.45) * pow(d, 350.0) * 0.9 * sunVis;    // halo
+          col += vec3(1.0, 0.6, 0.3) * pow(d, 24.0) * 0.22 * sunVis;     // wide glow
+          col += vec3(1.0, 0.85, 0.55) * pow(d, 8.0) * 0.30 * sunVis;    // warm wash around the sun
+          col += vec3(1.0, 0.95, 0.8) * smoothstep(0.9995, 0.9998, d) * 2.2 * sunVis; // disc
           if (vDir.y < 0.0) col = mix(col, horizon * 0.55, clamp(-vDir.y * 6.0, 0.0, 1.0));
           gl_FragColor = vec4(col, 1.0);
         }`,
@@ -211,6 +217,7 @@ export function createWorld(scene, seed = 1) {
     time: { value: 0 },
     sunDir: { value: sunDir.clone() },
     horizon: { value: new THREE.Color(0xff9e46) },
+    glitter: { value: 1.0 }, // storm kills the sun-glitter path (sun is behind cloud)
     islands: { value: islandUniforms },
   };
   const water = new THREE.Mesh(
@@ -221,6 +228,7 @@ export function createWorld(scene, seed = 1) {
         vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `
         uniform float time; uniform vec3 sunDir, horizon; uniform vec4 islands[8];
+        uniform float glitter;
         varying vec3 vWorld;
         float waveH(vec2 p, float t){
           return sin(p.x*0.021 + t*0.9)*0.55 + sin(p.y*0.017 - t*0.7)*0.5
@@ -241,9 +249,9 @@ export function createWorld(scene, seed = 1) {
           col = mix(col, skyRef, clamp(fres*0.5+0.05, 0.0, 1.0)); // sea stays teal; only the glitter path goes orange
           vec3 refl = reflect(-normalize(sunDir), n);
           float g = max(dot(refl, viewDir), 0.0);
-          col += vec3(1.0, 0.62, 0.28) * pow(g, 600.0) * 3.2; // glitter path
-          col += vec3(1.0, 0.6, 0.28) * pow(g, 150.0) * 0.8;  // mid glitter
-          col += vec3(1.0, 0.55, 0.25) * pow(g, 48.0) * 0.3;  // broad sheen
+          col += vec3(1.0, 0.62, 0.28) * pow(g, 600.0) * 3.2 * glitter; // glitter path
+          col += vec3(1.0, 0.6, 0.28) * pow(g, 150.0) * 0.8 * glitter;  // mid glitter
+          col += vec3(1.0, 0.55, 0.25) * pow(g, 48.0) * 0.3 * glitter;  // broad sheen
           float foam = 0.0;
           for (int i = 0; i < 8; i++) {
             float d = distance(p, islands[i].xy);
@@ -282,14 +290,16 @@ export function createWorld(scene, seed = 1) {
   scene.add(cloudGroup);
 
   // ---- storm cloud masses (hidden until storm preset) ----
+  // Dense dark deck: 16 big overlapping masses so the storm sky reads as
+  // a solid thunderhead ceiling, not a few grey puffs over a bright sky.
   const stormGroup = new THREE.Group();
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 16; i++) {
     const m = new THREE.SpriteMaterial({
-      map: blobTex, color: 0x4a4a5e, transparent: true, opacity: 0.55, fog: false, depthWrite: false,
+      map: blobTex, color: 0x23222e, transparent: true, opacity: 0.85, fog: false, depthWrite: false,
     });
     const s = new THREE.Sprite(m);
-    s.position.set((rng() - 0.5) * 4200, 260 + rng() * 200, (rng() - 0.5) * 4200);
-    s.scale.set(500 + rng() * 500, 130 + rng() * 110, 1);
+    s.position.set((rng() - 0.5) * 3600, 240 + rng() * 200, (rng() - 0.5) * 3600);
+    s.scale.set(600 + rng() * 500, 170 + rng() * 120, 1);
     stormGroup.add(s);
   }
   stormGroup.visible = false;
@@ -523,17 +533,20 @@ export function createWorld(scene, seed = 1) {
   const nightRings = ringPaths.night.map((p) => makeRing(...p));
 
   // ---- gold drop beam over the village ----
+  // SHORT + NARROW + DIM on purpose: the old 260 m pillar dominated the
+  // storm frame and read as a second lightning bolt. The beam marks the
+  // drop zone; the lightning is the star of the storm shot.
   const beamGroup = new THREE.Group();
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 4.5, 260, 16, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xffc040, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
-  beam.position.y = 130; beamGroup.add(beam);
-  const beamCore = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.75, 260, 12, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
-  beamCore.position.y = 130; beamGroup.add(beamCore);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 2.0, 110, 16, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffc040, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+  beam.position.y = 55; beamGroup.add(beam);
+  const beamCore = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.9, 110, 12, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+  beamCore.position.y = 55; beamGroup.add(beamCore);
   const beamGlow = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: glowTex, color: 0xffc050, transparent: true, opacity: 0.5, depthWrite: false,
+    map: glowTex, color: 0xffc050, transparent: true, opacity: 0.28, depthWrite: false,
   }));
-  beamGlow.scale.set(60, 60, 1); beamGlow.position.y = 12; beamGroup.add(beamGlow);
+  beamGlow.scale.set(26, 26, 1); beamGlow.position.y = 12; beamGroup.add(beamGlow);
   beamGroup.position.set(VILLAGE.x, heightAt(VILLAGE.x, VILLAGE.z), VILLAGE.z);
   beamGroup.visible = false;
   scene.add(beamGroup);
@@ -553,20 +566,27 @@ export function createWorld(scene, seed = 1) {
     zenith: SKY_PRESETS.golden.zenith.clone(), mid: SKY_PRESETS.golden.mid.clone(),
     horizon: SKY_PRESETS.golden.horizon.clone(), fog: SKY_PRESETS.golden.fog.clone(),
     cloud: new THREE.Color(SKY_PRESETS.golden.cloudTint),
-    stormCloud: new THREE.Color(0x4a4a5e), // storm masses keep their own dark base
+    stormCloud: new THREE.Color(0x23222e), // storm masses keep their own dark base
     sunI: SKY_PRESETS.golden.sunI, hemiI: SKY_PRESETS.golden.hemiI,
   };
   const WHITE = new THREE.Color(0xffffff);
+  const FLASH_TINT = new THREE.Color(0x8a90b8); // cool slate-blue, NOT white
   function flash(f) {
+    // In a storm the flash lights the clouds from within but the sky stays
+    // DARK — the old white wash (lerp 0.55 toward white + sun +2) is what
+    // turned the storm shot into a pale pink day at flash peak.
     f = Math.max(0, Math.min(1, f));
-    skyUniforms.zenith.value.copy(baseSky.zenith).lerp(WHITE, f * 0.55);
-    skyUniforms.mid.value.copy(baseSky.mid).lerp(WHITE, f * 0.55);
-    skyUniforms.horizon.value.copy(baseSky.horizon).lerp(WHITE, f * 0.5);
-    scene.fog.color.copy(baseSky.fog).lerp(WHITE, f * 0.4);
-    sun.intensity = baseSky.sunI + f * 2.0;
-    hemi.intensity = baseSky.hemiI + f * 1.4;
-    for (const c of clouds) for (const s of c.children) s.material.color.copy(baseSky.cloud).lerp(WHITE, f * 0.5);
-    for (const s of stormGroup.children) s.material.color.copy(baseSky.stormCloud).lerp(WHITE, f * 0.45);
+    const isStorm = presetName === 'storm';
+    const tint = isStorm ? FLASH_TINT : WHITE;
+    const skyLerp = isStorm ? 0.35 : 0.55;
+    skyUniforms.zenith.value.copy(baseSky.zenith).lerp(tint, f * skyLerp);
+    skyUniforms.mid.value.copy(baseSky.mid).lerp(tint, f * skyLerp);
+    skyUniforms.horizon.value.copy(baseSky.horizon).lerp(tint, f * (isStorm ? 0.3 : 0.5));
+    scene.fog.color.copy(baseSky.fog).lerp(tint, f * (isStorm ? 0.25 : 0.4));
+    sun.intensity = baseSky.sunI + f * (isStorm ? 0.4 : 2.0);
+    hemi.intensity = baseSky.hemiI + f * (isStorm ? 0.3 : 1.4);
+    for (const c of clouds) for (const s of c.children) s.material.color.copy(baseSky.cloud).lerp(tint, f * 0.5);
+    for (const s of stormGroup.children) s.material.color.copy(baseSky.stormCloud).lerp(tint, f * (isStorm ? 0.5 : 0.45));
   }
   function setPreset(name) {
     presetName = name;
@@ -577,18 +597,25 @@ export function createWorld(scene, seed = 1) {
     skyUniforms.zenith.value.copy(p.zenith);
     skyUniforms.mid.value.copy(p.mid);
     skyUniforms.horizon.value.copy(p.horizon);
+    skyUniforms.sunVis.value = (name === 'storm') ? 0 : 1; // sun behind the storm deck
     waterUniforms.horizon.value.copy(p.horizon);
+    waterUniforms.glitter.value = (name === 'storm') ? 0.12 : 1;
     scene.fog.color.copy(p.fog);
     scene.fog.density = p.fogDensity;
     sun.intensity = p.sunI;
     hemi.intensity = p.hemiI;
+    // the environment map is baked from the golden sky; in a storm it must
+    // not keep flooding the scene with golden-hour ambient light
+    scene.environmentIntensity = (name === 'storm') ? 0.15 : 0.6;
     stormGroup.visible = (name === 'storm');
     villageLights.material.opacity = (name === 'night' || name === 'dusk' || name === 'storm') ? 0.95 : 0.15;
     parkLight.intensity = (name === 'dusk') ? 3500 : 0;
     for (const c of clouds) for (const s of c.children) {
       s.material.color.setHex(p.cloudTint);
-      s.material.opacity = name === 'storm' ? 0.25 : p.cloudOp;
+      // golden-hour clouds are hidden under the storm deck
+      s.material.opacity = name === 'storm' ? 0 : p.cloudOp;
     }
+    for (const s of stormGroup.children) s.material.opacity = name === 'storm' ? 0.85 : 0.55;
     return p;
   }
 

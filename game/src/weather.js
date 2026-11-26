@@ -16,7 +16,7 @@ export function createRain(scene, count = 1400) {
     pos[i * 6 + 5] = pos[i * 6 + 2] + 1.8;
   }
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const mat = new THREE.LineBasicMaterial({ color: 0xbfd4e8, transparent: true, opacity: 0.85 });
+  const mat = new THREE.LineBasicMaterial({ color: 0xbfd4e8, transparent: true, opacity: 0.7 });
   const lines = new THREE.LineSegments(geo, mat);
   lines.visible = false;
   lines.frustumCulled = false;
