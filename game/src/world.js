@@ -50,6 +50,10 @@ export function heightAt(x, z) {
     + 0.5 * Math.sin(x * 0.031 - z * 0.027 + 2.3)
     + 0.25 * Math.sin(x * 0.071 + z * 0.053);
   h += n * 4.5 * Math.min(1, h / 40);
+  // sea floor: the far field sits 3 m under the water plane, so the sea is
+  // unambiguously water — before this the ~0 m skirt z-fought with the
+  // water plane and rendered as dry brown sand in some runs
+  h -= 3;
   // flatten the strip so the runway sits on level ground
   const u = x - STRIP.x, v = z - STRIP.z;
   const inU = 1 - smoothstep(230, 280, Math.abs(u));

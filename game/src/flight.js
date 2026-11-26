@@ -224,7 +224,8 @@ export function createFlight(world) {
     const ground = world.heightAt(state.pos.x, state.pos.z);
     const nearFarField = state.mission.type === 'rescue'
       && Math.hypot(state.pos.x + 500, state.pos.z - 800) < 220;
-    if (state.pos.y - ground < 2.2 && state.phase === 'flying' && !nearFarField) {
+    if ((state.pos.y - ground < 2.2 || (ground < 1.5 && state.pos.y < 1))
+      && state.phase === 'flying' && !nearFarField) {
       if (ground < 1.5) crash('DITCHED IN THE SEA');
       else if (state.mission.type === 'landing' || state.mission.type === 'stormland' || state.mission.type === 'nightrings') {
         // handled above; if still flying here it was off-strip
