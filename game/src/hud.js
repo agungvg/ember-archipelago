@@ -1,0 +1,180 @@
+// HUD: DOM tapes + bars, canvas gauges, radar minimap, warnings, banners.
+import { ISLANDS, STRIP, VILLAGE } from './world.js';
+
+const $ = (id) => document.getElementById(id);
+const els = {};
+['mTitle', 'mObj', 'mSub', 'hdgTicks', 'hdgVal', 'windVal', 'viewVal', 'spdScaleTop', 'spdScaleBot',
+ 'spdVal', 'thrVal', 'altScaleTop', 'altScaleBot', 'altVal', 'aglVal', 'vsiVal', 'fuelBar', 'fuelPct', 'hullBar', 'hullPct',
+ 'gearChip', 'flapChip', 'gChip', 'warn', 'banner', 'bannerBig', 'bannerSub',
+ 'ckThr', 'ckFuel', 'ckHull', 'ckGear', 'ckFlp', 'toast'].forEach((id) => { els[id] = $(id); });
+
+const CARDINALS = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
+function tickLabel(deg) {
+  const d = ((Math.round(deg / 15) * 15) % 360 + 360) % 360;
+  if (CARDINALS[d]) return CARDINALS[d];
+  return String(d).padStart(2, '0');
+}
+
+function drawGauge(cv, kind, v) {
+  const g = cv.getContext('2d');
+  const W = cv.width, C = W / 2;
+  g.clearRect(0, 0, W, W);
+  g.beginPath(); g.arc(C, C, C - 4, 0, Math.PI * 2);
+  g.fillStyle = '#0a0f1c'; g.fill();
+  g.lineWidth = 3; g.strokeStyle = '#3a4a6a'; g.stroke();
+  if (kind === 'att') {
+    g.save();
+    g.beginPath(); g.arc(C, C, C - 8, 0, Math.PI * 2); g.clip();
+    g.translate(C, C); g.rotate(-v.roll);
+    g.translate(0, v.pitch * 90);
+    g.fillStyle = '#3a8fd0'; g.fillRect(-C, -C, 2 * C, C);
+    g.fillStyle = '#8a5a30'; g.fillRect(-C, 0, 2 * C, C);
+    g.fillStyle = '#fff';
+    g.fillRect(-52, -3, 104, 5);
+    g.fillRect(-40, -28, 80, 3); g.fillRect(-40, 22, 80, 3);
+    g.restore();
+    g.fillStyle = '#ffd27a';
+    g.beginPath(); g.moveTo(C - 8, C + 4); g.lineTo(C + 8, C + 4); g.lineTo(C, C - 8); g.fill();
+    return;
+  }
+  if (kind === 'cmp') {
+    g.save(); g.translate(C, C); g.rotate(-v.hdg * Math.PI / 180);
+    g.fillStyle = '#dfe8ff'; g.font = 'bold 13px sans-serif'; g.textAlign = 'center';
+    const pts = [['N', 0], ['E', 90], ['S', 180], ['W', 270]];
+    for (const [t, deg] of pts) {
+      const a = deg * Math.PI / 180;
+      g.fillText(t, Math.sin(a) * (C - 26), -Math.cos(a) * (C - 26) + 5);
+    }
+    g.strokeStyle = '#7dffb0'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(0, -C + 10); g.lineTo(0, -C + 26); g.stroke();
+    g.restore();
+    g.fillStyle = '#7dffb0'; g.font = 'bold 15px sans-serif'; g.textAlign = 'center';
+    g.fillText(String(Math.round(v.hdg)).padStart(3, '0') + '°', C, C + 34);
+    return;
+  }
+  // needle gauges: airspeed (0-200 kt) / altimeter (0-1000 ft, hundreds)
+  const max = kind === 'air' ? 200 : 1000;
+  const frac = Math.max(0, Math.min(1, v.val / max));
+  const ang = -Math.PI * 0.75 + frac * Math.PI * 1.5;
+  g.strokeStyle = '#3a4a6a'; g.lineWidth = 2;
+  for (let i = 0; i <= 10; i++) {
+    const a = -Math.PI * 0.75 + (i / 10) * Math.PI * 1.5;
+    const r1 = C - 12, r2 = C - (i % 5 === 0 ? 26 : 19);
+    g.beginPath(); g.moveTo(C + Math.cos(a) * r2, C + Math.sin(a) * r2);
+    g.lineTo(C + Math.cos(a) * r1, C + Math.sin(a) * r1); g.stroke();
+  }
+  g.strokeStyle = '#7dffb0'; g.lineWidth = 3;
+  g.beginPath(); g.arc(C, C, C - 14, -Math.PI * 0.75, -Math.PI * 0.75 + frac * Math.PI * 1.5); g.stroke();
+  g.strokeStyle = '#fff'; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(C, C);
+  g.lineTo(C + Math.cos(ang) * (C - 26), C + Math.sin(ang) * (C - 26)); g.stroke();
+  g.fillStyle = '#fff'; g.font = 'bold 17px sans-serif'; g.textAlign = 'center';
+  g.fillText(String(Math.round(v.val)), C, C + 44);
+}
+
+function drawAttMini(v) {
+  const cv = $('attMini'); const g = cv.getContext('2d');
+  const C = 26;
+  g.clearRect(0, 0, 52, 52);
+  g.save(); g.beginPath(); g.arc(C, C, 24, 0, Math.PI * 2); g.clip();
+  g.translate(C, C); g.rotate(-v.roll); g.translate(0, v.pitch * 40);
+  g.fillStyle = '#3a8fd0'; g.fillRect(-26, -26, 52, 26);
+  g.fillStyle = '#8a5a30'; g.fillRect(-26, 0, 52, 26);
+  g.restore();
+  g.strokeStyle = '#7dffb0'; g.lineWidth = 2;
+  g.beginPath(); g.arc(C, C, 24, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(C - 8, C); g.lineTo(C + 8, C); g.stroke();
+}
+
+function drawRadar(state, world, rings) {
+  const cv = $('radar'); const g = cv.getContext('2d');
+  const W = 150, S = W / 5200; // world 5200 m across
+  g.clearRect(0, 0, W, W);
+  g.fillStyle = '#0a1a2a'; g.fillRect(0, 0, W, W);
+  const px = (x) => (x + 2600) * S, pz = (z) => (z + 2600) * S;
+  for (const isl of ISLANDS) {
+    g.fillStyle = isl.kind === 'volcano' ? '#5a3a30' : '#2f6b3a';
+    g.beginPath(); g.ellipse(px(isl.x), pz(isl.z), isl.r * S * 1.5, isl.r * S * 1.5, 0, 0, Math.PI * 2); g.fill();
+  }
+  g.strokeStyle = '#ffd27a'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(px(STRIP.x - 230), pz(STRIP.z)); g.lineTo(px(STRIP.x + 230), pz(STRIP.z)); g.stroke();
+  g.fillStyle = '#ff9a2a';
+  g.beginPath(); g.arc(px(VILLAGE.x), pz(VILLAGE.z), 3, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#ffd27a';
+  for (const r of (rings || [])) {
+    if (!r.visible) continue;
+    g.beginPath(); g.arc(px(r.position.x), pz(r.position.z), 3.5, 0, Math.PI * 2); g.fill();
+  }
+  const p = state.pos;
+  g.save(); g.translate(px(p.x), pz(p.z)); g.rotate(Math.PI - state.hdg);
+  g.fillStyle = '#fff';
+  g.beginPath(); g.moveTo(0, -7); g.lineTo(5, 6); g.lineTo(-5, 6); g.closePath(); g.fill();
+  g.restore();
+  g.strokeStyle = 'rgba(255,255,255,0.25)';
+  g.beginPath(); g.arc(W / 2, W / 2, W / 2 - 2, 0, Math.PI * 2); g.stroke();
+}
+
+let toastT = null;
+export function toast(msg, ms = 2600) {
+  const t = $('toast'); t.textContent = msg; t.style.display = 'block';
+  if (toastT) clearTimeout(toastT);
+  toastT = setTimeout(() => { t.style.display = 'none'; }, ms);
+}
+
+export function setMissionCard(mission, extra) {
+  els.mTitle.textContent = `SORTIE 0${mission.id + 1} · ${mission.name}`;
+  els.mObj.textContent = mission.goal;
+  els.mSub.textContent = `${extra || ''}GOLDEN HOUR · PILOT ARUN "EMBER" · CENDRAWASIH-7`.trim();
+}
+
+export function updateHUD(h, state, world, viewMode) {
+  els.spdVal.textContent = h.spdKt;
+  els.altVal.textContent = h.altFt;
+  els.aglVal.textContent = h.aglFt;
+  els.vsiVal.textContent = h.vsi;
+  els.thrVal.textContent = h.thr + '%';
+  els.hdgVal.textContent = `HDG ${String(Math.round(h.hdg)).padStart(3, '0')}° ${['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(h.hdg / 45) % 8]}`;
+  els.hdgTicks.textContent = [-30, -15, 0, 15, 30].map((o) => tickLabel(h.hdg + o)).join('   ');
+  els.fuelBar.style.width = h.fuel + '%'; els.fuelPct.textContent = h.fuel + '%';
+  els.hullBar.style.width = h.hull + '%'; els.hullPct.textContent = h.hull + '%';
+  els.gearChip.textContent = h.gear ? 'GEAR DN' : 'GEAR UP';
+  els.flapChip.textContent = 'FLP ' + h.flaps;
+  els.gChip.textContent = h.g.toFixed(1) + 'G';
+  els.viewVal.textContent = viewMode === 'cockpit' ? 'COCKPIT (C)' : 'CHASE (C)';
+  els.windVal.textContent = state.mission.weather === 'storm' ? 'WIND 18 KT · GUSTS' : 'WIND 5 KT';
+  // tapes: numbers around the current value
+  els.spdScaleTop.innerHTML = `${h.spdKt + 32}<br>${h.spdKt + 12}`;
+  els.spdScaleBot.innerHTML = `${Math.max(0, h.spdKt - 12)}<br>${Math.max(0, h.spdKt - 32)}`;
+  els.altScaleTop.innerHTML = `${h.altFt + 200}<br>${h.altFt + 100}`;
+  els.altScaleBot.innerHTML = `${Math.max(0, h.altFt - 100)}<br>${Math.max(0, h.altFt - 200)}`;
+  // warning
+  const warns = [];
+  if (state.stalled) warns.push('STALL — NOSE DOWN, ADD POWER');
+  else if (h.fuel < 20) warns.push(`LOW FUEL — ${h.fuel}% LEFT`);
+  else if (state.g > state.mission.gLimit) warns.push(`OVER G — LIMIT ${state.mission.gLimit.toFixed(1)}G`);
+  else if (state.timer > 0 && state.timer < 60) warns.push(`FRONT CLOSES IN ${Math.ceil(state.timer)} S`);
+  if (warns.length) { els.warn.textContent = warns[0]; els.warn.style.display = 'block'; }
+  else els.warn.style.display = 'none';
+  // banner
+  if (state.banner && state.bannerT > 0) {
+    els.banner.style.display = 'block';
+    els.bannerBig.textContent = state.banner.big;
+    els.bannerSub.textContent = state.banner.sub;
+  } else els.banner.style.display = 'none';
+  // mission objective live counts
+  const m = state.mission;
+  if (m.type === 'rings' || m.type === 'nightrings') els.mObj.textContent = `${m.goal} (${state.rings}/${m.type === 'rings' ? 8 : 5})`;
+  else if (m.type === 'drop') els.mObj.textContent = `DROP SUPPLIES (${state.drops}/3)`;
+  else if (m.type === 'rescue') els.mObj.textContent = state.pickedUp ? 'RETURN TO RWY 09' : 'LAND AT THE FAR FIELD';
+  else if (m.type === 'stormland') els.mObj.textContent = `LAND BEFORE THE FRONT CLOSES · ${Math.ceil(state.timer)} S`;
+  // gauges
+  drawGauge($('gAir'), 'air', { val: h.spdKt });
+  drawGauge($('gAtt'), 'att', { roll: state.roll, pitch: state.pitch });
+  drawGauge($('gAlt'), 'alt', { val: h.altFt });
+  drawGauge($('gCmp'), 'cmp', { hdg: h.hdg });
+  drawAttMini({ roll: state.roll, pitch: state.pitch });
+  $('ckThr').textContent = h.thr + '%'; $('ckFuel').textContent = h.fuel + '%';
+  $('ckHull').textContent = h.hull + '%'; $('ckGear').textContent = h.gear ? 'DOWN' : 'UP';
+  $('ckFlp').textContent = h.flaps;
+  drawRadar(state, world, world.rings);
+}

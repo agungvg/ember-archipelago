@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember Archipelago — Cendrawasih-7</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1a0f2e;
+    font-family: "Segoe UI", system-ui, sans-serif; color: #eef2ff; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .panel { background: rgba(8, 14, 30, 0.72); border: 1px solid rgba(140, 190, 255, 0.28);
+    border-radius: 8px; backdrop-filter: blur(2px); box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+  .hud { position: fixed; z-index: 5; pointer-events: none; }
+  .hud b { color: #ffd27a; font-weight: 600; }
+  .hud .big { font-size: 22px; font-weight: 700; color: #fff; line-height: 1.05; }
+  .hud .lbl { font-size: 10px; letter-spacing: .12em; color: #9db8e8; }
+  #mission { top: 14px; left: 14px; padding: 10px 14px; width: 300px; }
+  #mission .title { font-size: 15px; font-weight: 700; color: #ffd27a; letter-spacing: .04em; }
+  #mission .obj { font-size: 13px; margin-top: 2px; }
+  #mission .sub { font-size: 11px; color: #b9c8e8; margin-top: 4px; line-height: 1.45; }
+  #hdgTape { top: 12px; left: 50%; transform: translateX(-50%); padding: 6px 12px; text-align: center; min-width: 300px; }
+  #hdgTape .ticks { font-size: 11px; color: #9db8e8; letter-spacing: .18em; }
+  #hdgTape .hdg { font-size: 15px; font-weight: 700; color: #7dffb0; margin-top: 2px; }
+  #windBox { top: 14px; right: 14px; padding: 8px 12px; font-size: 11px; color: #cfe0ff; text-align: right; line-height: 1.5; }
+  .tape { top: 50%; transform: translateY(-50%); width: 74px; padding: 8px 6px; text-align: center; }
+  #spdTape { left: 14px; } #altTape { right: 14px; }
+  .tape .scale { font-size: 11px; color: #8fa8d8; line-height: 1.9; }
+  .tape .val { border: 1px solid #7dffb0; border-radius: 4px; padding: 2px 0; margin: 4px 0; }
+  #fuelBox { left: 14px; bottom: 14px; padding: 10px 12px; width: 250px; }
+  .barRow { display: flex; align-items: center; gap: 8px; font-size: 11px; margin-top: 5px; }
+  .barRow .bar { flex: 1; height: 8px; background: rgba(255,255,255,.14); border-radius: 4px; overflow: hidden; }
+  .barRow .bar i { display: block; height: 100%; background: #39c6ff; }
+  .barRow .bar.hull i { background: #7dffb0; }
+  #fuelBox .chips { font-size: 10px; color: #cfe0ff; margin-top: 7px; }
+  #fuelBox .chips span { background: rgba(255,255,255,.10); border-radius: 3px; padding: 2px 6px; margin-right: 4px; }
+  #radarBox { right: 14px; bottom: 14px; padding: 8px; }
+  #radar { display: block; }
+  #warn { top: 84px; left: 50%; transform: translateX(-50%); padding: 8px 18px; font-size: 14px;
+    font-weight: 700; color: #ffd27a; background: rgba(60,10,10,.78); border: 1px solid #ff5a5a;
+    border-radius: 6px; display: none; }
+  #banner { top: 38%; left: 50%; transform: translate(-50%,-50%); text-align: center; display: none; }
+  #banner .big { font-size: 34px; font-weight: 800; color: #ffd27a; text-shadow: 0 2px 14px rgba(0,0,0,.6); }
+  #banner .sub { font-size: 15px; color: #fff; margin-top: 6px; text-shadow: 0 1px 8px rgba(0,0,0,.7); }
+  #cockpit { position: fixed; inset: 0; z-index: 4; pointer-events: none; display: none; }
+  #cockpit .arch { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #cockpitPanel { position: absolute; left: 0; right: 0; bottom: 0; height: 31%;
+    background: linear-gradient(180deg, #141821 0%, #0a0d14 30%, #05070c 100%);
+    border-top: 3px solid #2a3145; display: flex; align-items: center; justify-content: center; gap: 26px; }
+  #cockpitPanel .gauge { text-align: center; }
+  #cockpitPanel .gauge .glbl { font-size: 11px; letter-spacing: .14em; color: #9db8e8; margin-top: 2px; }
+  #cockpitPanel .side { font-size: 12px; line-height: 1.9; color: #dfe8ff; }
+  #cockpitPanel .side b { color: #7dffb0; }
+  /* overlays */
+  .overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+    background: rgba(6, 8, 20, 0.45); }
+  .card { background: rgba(10, 16, 34, 0.92); border: 1px solid rgba(150, 195, 255, .35); border-radius: 12px;
+    padding: 26px 30px; max-width: 620px; width: 88%; box-shadow: 0 12px 50px rgba(0,0,0,.6); }
+  .card h1 { margin: 0 0 4px; font-size: 30px; letter-spacing: .03em; color: #ffd27a; }
+  .card h2 { margin: 0 0 10px; font-size: 20px; color: #ffd27a; }
+  .card p { font-size: 14px; line-height: 1.55; color: #d5e0f7; margin: 6px 0; }
+  .card .keys { font-size: 12.5px; color: #a9bce6; line-height: 1.8; }
+  .card .keys b { color: #fff; background: rgba(255,255,255,.12); border-radius: 3px; padding: 1px 6px; }
+  .sorties { margin: 14px 0 4px; display: grid; gap: 7px; }
+  .sortie { display: flex; justify-content: space-between; gap: 12px; padding: 9px 12px; border-radius: 8px;
+    border: 1px solid rgba(150,195,255,.25); background: rgba(255,255,255,.05); cursor: pointer; font-size: 13.5px; }
+  .sortie:hover, .sortie.sel { border-color: #ffd27a; background: rgba(255,210,122,.12); }
+  .sortie .nm { font-weight: 700; color: #fff; } .sortie .ds { color: #a9bce6; font-size: 12px; }
+  .btn { pointer-events: auto; display: inline-block; margin-top: 14px; padding: 10px 22px; border: none;
+    border-radius: 8px; background: #ffb63d; color: #241300; font-size: 15px; font-weight: 800; cursor: pointer; }
+  .btn.ghost { background: rgba(255,255,255,.12); color: #eef2ff; font-weight: 600; margin-left: 8px; }
+  #debriefCard { width: 46%; max-width: 560px; }
+  .grade { font-size: 56px; font-weight: 900; color: #ffd27a; line-height: 1; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; font-size: 13.5px; margin-top: 12px; }
+  .stats div { display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,.08); padding: 3px 0; }
+  .stats span:last-child { color: #7dffb0; font-weight: 700; }
+  #helpCard { display: none; }
+  #toast { position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); z-index: 6; padding: 7px 16px;
+    font-size: 13px; background: rgba(8,14,30,.8); border: 1px solid rgba(140,190,255,.3); border-radius: 6px; display: none; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Ember Archipelago: fly the Cendrawasih-7 twin-prop through six golden-hour sorties"></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+
+<!-- chase HUD -->
+<div id="hud">
+  <div id="mission" class="hud panel"><div class="title" id="mTitle">SORTIE 01 · CALDERA RING RUN</div>
+    <div class="obj" id="mObj">FLY THROUGH RINGS (0/8)</div>
+    <div class="sub" id="mSub">GOLDEN HOUR · PILOT ARUN "EMBER" · CENDRAWASIH-7</div></div>
+  <div id="hdgTape" class="hud panel"><div class="ticks" id="hdgTicks">33&nbsp;&nbsp;N&nbsp;&nbsp;03&nbsp;&nbsp;06&nbsp;&nbsp;E&nbsp;&nbsp;12</div>
+    <div class="hdg" id="hdgVal">HDG 083° E</div></div>
+  <div id="windBox" class="hud panel"><span id="windVal">WIND 5 KT</span> · <span id="viewVal">CHASE (C)</span><br>KEYS / WHEEL (V) · HELP (H)</div>
+  <div id="spdTape" class="hud panel tape"><div class="lbl">SPD KT</div><div class="scale" id="spdScaleTop">180<br>160</div>
+    <div class="val"><div class="lbl">SPD KT</div><div class="big" id="spdVal">148</div></div>
+    <div class="scale" id="spdScaleBot">120<br>100</div><div class="lbl" style="margin-top:6px">THR <span id="thrVal">78%</span></div></div>
+  <div id="altTape" class="hud panel tape"><div class="lbl">ALT FT</div><div class="scale" id="altScaleTop">600<br>400</div>
+    <div class="val"><div class="lbl">ALT FT</div><div class="big" id="altVal">302</div></div>
+    <div class="scale" id="altScaleBot">200<br>0</div><div class="lbl" style="margin-top:6px">AGL <span id="aglVal">302</span> FT<br>VSI <span id="vsiVal">-1044</span></div></div>
+  <div id="fuelBox" class="hud panel">
+    <canvas id="attMini" width="52" height="52" style="float:left;margin-right:10px"></canvas>
+    <div class="barRow"><span>FUEL</span><div class="bar"><i id="fuelBar" style="width:78%"></i></div><b id="fuelPct">78%</b></div>
+    <div class="barRow"><span>HULL</span><div class="bar hull"><i id="hullBar" style="width:96%"></i></div><b id="hullPct">96%</b></div>
+    <div class="chips"><span id="gearChip">GEAR UP</span><span id="flapChip">FLP T/O</span><span id="gChip">1.0G</span></div>
+  </div>
+  <div id="radarBox" class="hud panel"><canvas id="radar" width="150" height="150"></canvas></div>
+  <div id="warn" class="hud">STALL — NOSE DOWN, ADD POWER</div>
+  <div id="banner" class="hud"><div class="big" id="bannerBig">RING 3 / 8</div><div class="sub" id="bannerSub">+500 · COMBO ×2</div></div>
+</div>
+
+<!-- cockpit overlay -->
+<div id="cockpit">
+  <svg class="arch" viewBox="0 0 1280 720" preserveAspectRatio="none">
+    <path d="M 0 330 Q 640 -60 1280 330" fill="none" stroke="#141a28" stroke-width="16"/>
+    <path d="M 0 330 Q 640 -60 1280 330" fill="none" stroke="#2a3448" stroke-width="4"/>
+    <path d="M 640 78 L 640 470" stroke="#141a28" stroke-width="10"/>
+    <path d="M 0 330 L 0 720 L 1280 720 L 1280 330" fill="none" stroke="#141a28" stroke-width="10"/>
+  </svg>
+  <div id="cockpitPanel">
+    <div class="gauge"><canvas id="gAir" width="150" height="150"></canvas><div class="glbl">AIRSPEED · KT</div></div>
+    <div class="gauge"><canvas id="gAtt" width="150" height="150"></canvas><div class="glbl">ATTITUDE</div></div>
+    <div class="gauge"><canvas id="gAlt" width="150" height="150"></canvas><div class="glbl">ALTITUDE · FT</div></div>
+    <div class="gauge"><canvas id="gCmp" width="150" height="150"></canvas><div class="glbl">COMPASS</div></div>
+    <div class="side">THR <b id="ckThr">46%</b><br>FUEL <b id="ckFuel">69%</b><br>HULL <b id="ckHull">96%</b><br>GEAR <b id="ckGear">UP</b><br>FLAPS <b id="ckFlp">T/O</b></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- menu -->
+<div id="menu" class="overlay">
+  <div class="card">
+    <h1>EMBER ARCHIPELAGO</h1>
+    <p><b style="color:#ffd27a">CENDRAWASIH-7</b> · twin-prop STOL · pilot Arun "Ember" · golden hour over a volcanic archipelago. Six sorties, one sunset. Fly smooth — the score rewards throttle and turn discipline, not speed.</p>
+    <div class="sorties" id="sortieList"></div>
+    <p class="keys"><b>W/S</b> throttle · <b>←/→</b> bank · <b>↑/↓</b> pitch · <b>mouse drag</b> steer · <b>C</b> chase/cockpit · <b>G</b> gear · <b>F</b> flaps · <b>Space</b> drop · <b>R</b> restart · <b>H</b> help · <b>P</b> pause</p>
+    <button class="btn" id="flyBtn">FLY SORTIE 1 ▸</button>
+  </div>
+</div>
+
+<!-- debrief -->
+<div id="debrief" class="overlay" style="display:none; justify-content:flex-start; background:transparent; pointer-events:none;">
+  <div class="card" id="debriefCard" style="pointer-events:auto; margin: 8% 0 0 4%;">
+    <div style="display:flex; gap:18px; align-items:flex-start;">
+      <div class="grade" id="dbGrade">S</div>
+      <div><h2 id="dbTitle" style="margin:0">SORTIE COMPLETE</h2>
+      <p id="dbLine" style="margin:4px 0 0">Landed clean on RWY 09.</p></div>
+    </div>
+    <div class="stats" id="dbStats"></div>
+    <div style="font-size:15px;margin-top:12px">TOTAL SCORE <b style="color:#7dffb0;font-size:20px" id="dbScore">11,850</b></div>
+    <button class="btn" id="nextBtn">NEXT SORTIE ▸</button>
+    <button class="btn ghost" id="againBtn">FLY AGAIN</button>
+    <button class="btn ghost" id="hangarBtn">HANGAR</button>
+  </div>
+</div>
+
+<!-- help -->
+<div id="helpCard" class="overlay">
+  <div class="card">
+    <h2>HOW TO FLY</h2>
+    <p class="keys"><b>W / S</b> throttle up / down &nbsp;·&nbsp; <b>↑ / ↓</b> pitch &nbsp;·&nbsp; <b>← / →</b> bank &amp; turn<br>
+    <b>Mouse drag</b> steers (hold left button) &nbsp;·&nbsp; <b>wheel</b> throttle<br>
+    <b>C</b> chase / cockpit &nbsp;·&nbsp; <b>G</b> landing gear &nbsp;·&nbsp; <b>F</b> flaps<br>
+    <b>Space</b> drop supplies (drop sorties) &nbsp;·&nbsp; <b>R</b> restart sortie &nbsp;·&nbsp; <b>P</b> pause<br><br>
+    Land slow and flat: sink under 600 fpm, on the centreline, gear down. Hard hits, water and terrain end the sortie — the debrief tells you why. Over-G bends the airframe. Fuel is a decision: full throttle all the way home is a choice.</p>
+    <button class="btn" id="helpClose">CLOSE</button>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
