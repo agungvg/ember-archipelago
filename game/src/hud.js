@@ -6,7 +6,8 @@ const els = {};
 ['mTitle', 'mObj', 'mSub', 'hdgTicks', 'hdgVal', 'windVal', 'viewVal', 'spdScaleTop', 'spdScaleBot',
  'spdVal', 'thrVal', 'altScaleTop', 'altScaleBot', 'altVal', 'aglVal', 'vsiVal', 'fuelBar', 'fuelPct', 'hullBar', 'hullPct',
  'gearChip', 'flapChip', 'gChip', 'warn', 'banner', 'bannerBig', 'bannerSub',
- 'ckThr', 'ckFuel', 'ckHull', 'ckGear', 'ckFlp', 'toast'].forEach((id) => { els[id] = $(id); });
+ 'ckThr', 'ckFuel', 'ckHull', 'ckGear', 'ckFlp', 'toast',
+ 'warnStall', 'warnGear', 'warnFuel', 'dataStrip'].forEach((id) => { els[id] = $(id); });
 
 const CARDINALS = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
 function tickLabel(deg) {
@@ -52,9 +53,36 @@ function drawGauge(cv, kind, v) {
     g.fillText(String(Math.round(v.hdg)).padStart(3, '0') + '°', C, C + 34);
     return;
   }
-  // needle gauges: airspeed (0-200 kt) / altimeter (0-1000 ft, hundreds)
-  const max = kind === 'air' ? 200 : 1000;
-  const frac = Math.max(0, Math.min(1, v.val / max));
+  // needle gauges: airspeed (0-200 kt) / altimeter (0-1000 ft) /
+  // rpm (0-2700) / fuel (0-240 L) / vsi (-2000..+2000 fpm, centre zero)
+  const NEEDLE = {
+    air: { min: 0, max: 200 }, alt: { min: 0, max: 1000 },
+    rpm: { min: 0, max: 2700 }, fuel: { min: 0, max: 240 },
+    vsi: { min: -2000, max: 2000 },
+  };
+  if (kind === 'turn') {
+    // turn coordinator: miniature wings bank with roll, ball slides in its
+    // curved tube with the turn rate (proportional to tan(roll))
+    g.save(); g.translate(C, C);
+    g.strokeStyle = '#3a4a6a'; g.lineWidth = 2;
+    g.beginPath(); g.arc(0, 0, C - 8, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = '#7d8aa8'; g.lineWidth = 5;
+    g.beginPath(); g.arc(0, 0, C - 22, Math.PI * 0.28, Math.PI * 0.72); g.stroke();
+    const off = Math.max(-1, Math.min(1, Math.tan(v.roll))) * 0.38;
+    const ba = Math.PI / 2 + off;
+    g.fillStyle = '#fff';
+    g.beginPath(); g.arc(Math.cos(ba) * (C - 22), Math.sin(ba) * (C - 22), 6, 0, Math.PI * 2); g.fill();
+    g.rotate(-v.roll);
+    g.fillStyle = '#ffd27a';
+    g.fillRect(-C + 16, -3, C - 22, 6);
+    g.fillRect(6, -3, C - 22, 6);
+    g.beginPath(); g.moveTo(0, 8); g.lineTo(-6, -4); g.lineTo(6, -4); g.closePath(); g.fill();
+    g.restore();
+    return;
+  }
+  const range = NEEDLE[kind];
+  if (!range) return;
+  const frac = Math.max(0, Math.min(1, (v.val - range.min) / (range.max - range.min)));
   const ang = -Math.PI * 0.75 + frac * Math.PI * 1.5;
   g.strokeStyle = '#3a4a6a'; g.lineWidth = 2;
   for (let i = 0; i <= 10; i++) {
@@ -68,7 +96,7 @@ function drawGauge(cv, kind, v) {
   g.strokeStyle = '#fff'; g.lineWidth = 3;
   g.beginPath(); g.moveTo(C, C);
   g.lineTo(C + Math.cos(ang) * (C - 26), C + Math.sin(ang) * (C - 26)); g.stroke();
-  g.fillStyle = '#fff'; g.font = 'bold 17px sans-serif'; g.textAlign = 'center';
+  g.fillStyle = '#fff'; g.font = `bold ${W > 130 ? 17 : 13}px sans-serif`; g.textAlign = 'center';
   g.fillText(String(Math.round(v.val)), C, C + 44);
 }
 
@@ -93,8 +121,8 @@ function drawRadar(state, world, rings) {
   g.fillStyle = '#0a1a2a'; g.fillRect(0, 0, W, W);
   const px = (x) => (x + 2600) * S, pz = (z) => (z + 2600) * S;
   for (const isl of ISLANDS) {
-    g.fillStyle = isl.kind === 'volcano' ? '#5a3a30' : '#2f6b3a';
-    g.beginPath(); g.ellipse(px(isl.x), pz(isl.z), isl.r * S * 1.5, isl.r * S * 1.5, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = isl.kind === 'volcano' ? '#6a4a3a' : '#3a7a4a';
+    g.beginPath(); g.ellipse(px(isl.x), pz(isl.z), isl.r * S * 1.0, isl.r * S * 1.0, 0, 0, Math.PI * 2); g.fill();
   }
   g.strokeStyle = '#ffd27a'; g.lineWidth = 2;
   g.beginPath(); g.moveTo(px(STRIP.x - 230), pz(STRIP.z)); g.lineTo(px(STRIP.x + 230), pz(STRIP.z)); g.stroke();
@@ -112,6 +140,8 @@ function drawRadar(state, world, rings) {
   g.restore();
   g.strokeStyle = 'rgba(255,255,255,0.25)';
   g.beginPath(); g.arc(W / 2, W / 2, W / 2 - 2, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.10)'; // faint inner range ring
+  g.beginPath(); g.arc(W / 2, W / 2, W / 4, 0, Math.PI * 2); g.stroke();
 }
 
 let toastT = null;
@@ -124,7 +154,9 @@ export function toast(msg, ms = 2600) {
 export function setMissionCard(mission, extra) {
   els.mTitle.textContent = `SORTIE 0${mission.id + 1} · ${mission.name}`;
   els.mObj.textContent = mission.goal;
-  els.mSub.textContent = `${extra || ''}GOLDEN HOUR · PILOT ARUN "EMBER" · CENDRAWASIH-7`.trim();
+  const prefix = mission.weather === 'storm' ? 'STORM FRONT · '
+    : mission.weather === 'night' ? 'NIGHT · ' : 'GOLDEN HOUR · ';
+  els.mSub.textContent = `${extra || ''}${prefix}PILOT ARUN "EMBER" · CENDRAWASIH-7`.trim();
 }
 
 export function updateHUD(h, state, world, viewMode) {
@@ -172,6 +204,15 @@ export function updateHUD(h, state, world, viewMode) {
   drawGauge($('gAtt'), 'att', { roll: state.roll, pitch: state.pitch });
   drawGauge($('gAlt'), 'alt', { val: h.altFt });
   drawGauge($('gCmp'), 'cmp', { hdg: h.hdg });
+  drawGauge($('gRpm'), 'rpm', { val: state.throttle * 2400 + 300 });
+  drawGauge($('gFuel'), 'fuel', { val: state.fuel * 2.4 }); // 240 L tank
+  drawGauge($('gVsi'), 'vsi', { val: h.vsi });
+  drawGauge($('gTurn'), 'turn', { roll: state.roll });
+  // cockpit warning lights + data strip
+  els.warnStall.classList.toggle('lit', !!state.stalled);
+  els.warnGear.classList.toggle('lit', !state.gear && h.aglFt < 900);
+  els.warnFuel.classList.toggle('lit', h.fuel < 20);
+  els.dataStrip.textContent = `CENDRAWASIH-7 · TRIM 0 · FLAPS ${h.flaps}`;
   drawAttMini({ roll: state.roll, pitch: state.pitch });
   $('ckThr').textContent = h.thr + '%'; $('ckFuel').textContent = h.fuel + '%';
   $('ckHull').textContent = h.hull + '%'; $('ckGear').textContent = h.gear ? 'DOWN' : 'UP';

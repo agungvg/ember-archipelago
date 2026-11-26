@@ -28,6 +28,13 @@ export function applyShot(name, ctx) {
     flight.reset(2);
     s.pos.set(-150, 150, 350); s.hdg = 2.28; s.speed = 58; s.throttle = 0.68;
     s.roll = 0.12;
+    // lightning frozen at flash peak: strike ~130 m ahead-left of the plane,
+    // toward the village, so the bolt + lit clouds are in frame at capture
+    const fx = Math.sin(s.hdg), fz = Math.cos(s.hdg);
+    const sx = s.pos.x + fx * 130 - Math.cos(s.hdg) * 35;
+    const sz = s.pos.z + fz * 130 + Math.sin(s.hdg) * 35;
+    ctx.lightning.strike(sx, sz, ctx.world.heightAt(sx, sz));
+    ctx.lightning.freezePeak();
     setView('chase');
     ctx.hudVisible(true);
   } else if (name === 'map-debrief') {

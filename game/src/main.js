@@ -1,11 +1,12 @@
 // Ember Archipelago — entry point. Renderer, loop, cameras, input, menus,
 // debrief, deterministic shots. Written fresh for the rebuild.
 import * as THREE from 'three';
-import { createWorld } from './world.js';
+import { createWorld, mulberry32 } from './world.js';
 import { createPlane } from './plane.js';
 import { createFlight, MISSIONS } from './flight.js';
 import { updateHUD, setMissionCard, toast } from './hud.js';
 import { createRain } from './weather.js';
+import { createLightning } from './lightning.js';
 import { createAudio } from './audio.js';
 import { applyShot, SHOT_NAMES } from './shots.js';
 
@@ -47,7 +48,9 @@ const planeObj = createPlane();
 scene.add(planeObj.group);
 const flight = createFlight(world);
 const rain = createRain(scene);
+const lightning = createLightning(scene, mulberry32(seed));
 const audio = createAudio();
+let nextStrike = 3; // seconds until the next live-play strike (storm only)
 
 let viewMode = 'chase';
 let paused = false;
@@ -177,7 +180,7 @@ window.addEventListener('resize', () => {
 
 // ---------- per-frame ----------
 const ctx = {
-  flight, world, setView, showDebrief, hideOverlays,
+  flight, world, lightning, setView, showDebrief, hideOverlays,
   hudVisible: (v) => hudVisible(v),
 };
 if (shotMode) {
@@ -233,6 +236,20 @@ function animate() {
 
   world.update(dt, t, s.pos);
   rain.update(dt, camera.position);
+  // lightning: random strikes ahead of the plane while the mission weather
+  // is storm; in shot mode the strike is frozen at flash peak by shots.js
+  if (!shotMode && s.mission.weather === 'storm' && s.phase === 'flying') {
+    nextStrike -= dt;
+    if (nextStrike <= 0) {
+      nextStrike = 4 + Math.random() * 5;
+      const fx = Math.sin(s.hdg), fz = Math.cos(s.hdg);
+      const ax = s.pos.x + fx * (110 + Math.random() * 90) + (Math.random() - 0.5) * 160;
+      const az = s.pos.z + fz * (110 + Math.random() * 90) + (Math.random() - 0.5) * 160;
+      lightning.strike(ax, az, world.heightAt(ax, az));
+      audio.thunder();
+    }
+  }
+  world.flash(lightning.update(dt));
   audio.update(s.throttle, s.speed);
 
   // cameras

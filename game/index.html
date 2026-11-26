@@ -46,9 +46,27 @@
   #cockpit .arch { position: absolute; inset: 0; width: 100%; height: 100%; }
   #cockpitPanel { position: absolute; left: 0; right: 0; bottom: 0; height: 31%;
     background: linear-gradient(180deg, #141821 0%, #0a0d14 30%, #05070c 100%);
-    border-top: 3px solid #2a3145; display: flex; align-items: center; justify-content: center; gap: 26px; }
+    border-top: 3px solid #2a3145; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 4px; padding: 6px 0 30px; }
+  #cockpitPanel .panelTop { display: flex; width: 100%; justify-content: space-between;
+    align-items: center; padding: 0 18px; font-size: 11px; }
+  #cockpitPanel .sw { display: inline-block; padding: 2px 8px; border-radius: 10px;
+    border: 1px solid #3a4a6a; color: #9db8e8; margin-right: 6px; font-size: 10px; letter-spacing: .1em; }
+  #cockpitPanel .sw i { display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: #7dffb0; margin-right: 5px; box-shadow: 0 0 5px #7dffb0; }
+  #cockpitPanel .sw.amber i { background: #ffb63d; box-shadow: 0 0 5px #ffb63d; }
+  #dataStrip { color: #cfe0ff; letter-spacing: .12em; font-size: 11px; }
+  #cockpitPanel .chip { display: inline-block; padding: 2px 8px; border-radius: 3px;
+    border: 1px solid #3a4a6a; color: #5a6a8a; margin-left: 6px; font-size: 10px; letter-spacing: .1em; }
+  #cockpitPanel .chip.lit { color: #fff; background: #a02020; border-color: #ff5a5a;
+    box-shadow: 0 0 9px rgba(255,60,60,.75); }
+  #cockpitPanel .chip.lit.amber { background: #8a5a10; border-color: #ffb63d;
+    box-shadow: 0 0 9px rgba(255,182,61,.6); }
+  #cockpitPanel .gaugesRow { display: flex; align-items: flex-start; justify-content: center; gap: 14px; }
+  #yoke { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); }
   #cockpitPanel .gauge { text-align: center; }
   #cockpitPanel .gauge .glbl { font-size: 11px; letter-spacing: .14em; color: #9db8e8; margin-top: 2px; }
+  #cockpitPanel .gauge.small .glbl { font-size: 10px; }
   #cockpitPanel .side { font-size: 12px; line-height: 1.9; color: #dfe8ff; }
   #cockpitPanel .side b { color: #7dffb0; }
   /* overlays */
@@ -111,17 +129,32 @@
 <!-- cockpit overlay -->
 <div id="cockpit">
   <svg class="arch" viewBox="0 0 1280 720" preserveAspectRatio="none">
-    <path d="M 0 330 Q 640 -60 1280 330" fill="none" stroke="#141a28" stroke-width="16"/>
+    <path d="M 0 330 Q 640 -60 1280 330" fill="none" stroke="#141a28" stroke-width="7"/>
     <path d="M 0 330 Q 640 -60 1280 330" fill="none" stroke="#2a3448" stroke-width="4"/>
-    <path d="M 640 78 L 640 470" stroke="#141a28" stroke-width="10"/>
     <path d="M 0 330 L 0 720 L 1280 720 L 1280 330" fill="none" stroke="#141a28" stroke-width="10"/>
   </svg>
   <div id="cockpitPanel">
-    <div class="gauge"><canvas id="gAir" width="150" height="150"></canvas><div class="glbl">AIRSPEED · KT</div></div>
-    <div class="gauge"><canvas id="gAtt" width="150" height="150"></canvas><div class="glbl">ATTITUDE</div></div>
-    <div class="gauge"><canvas id="gAlt" width="150" height="150"></canvas><div class="glbl">ALTITUDE · FT</div></div>
-    <div class="gauge"><canvas id="gCmp" width="150" height="150"></canvas><div class="glbl">COMPASS</div></div>
-    <div class="side">THR <b id="ckThr">46%</b><br>FUEL <b id="ckFuel">69%</b><br>HULL <b id="ckHull">96%</b><br>GEAR <b id="ckGear">UP</b><br>FLAPS <b id="ckFlp">T/O</b></div>
+    <div class="panelTop">
+      <div class="switches"><span class="sw"><i></i>NAV</span><span class="sw amber"><i></i>STROBE</span><span class="sw"><i></i>PITOT</span><span class="sw amber"><i></i>LAND</span></div>
+      <div id="dataStrip">CENDRAWASIH-7 · TRIM 0 · FLAPS LAND</div>
+      <div class="warnlights"><span id="warnStall" class="chip">STALL</span><span id="warnGear" class="chip">GEAR</span><span id="warnFuel" class="chip amber">LOW FUEL</span></div>
+    </div>
+    <div class="gaugesRow">
+      <div class="gauge"><canvas id="gAir" width="140" height="140"></canvas><div class="glbl">AIRSPEED · KT</div></div>
+      <div class="gauge"><canvas id="gAtt" width="140" height="140"></canvas><div class="glbl">ATTITUDE</div></div>
+      <div class="gauge"><canvas id="gAlt" width="140" height="140"></canvas><div class="glbl">ALTITUDE · FT</div></div>
+      <div class="gauge"><canvas id="gCmp" width="140" height="140"></canvas><div class="glbl">COMPASS</div></div>
+      <div class="gauge small"><canvas id="gRpm" width="100" height="100"></canvas><div class="glbl">RPM</div></div>
+      <div class="gauge small"><canvas id="gFuel" width="100" height="100"></canvas><div class="glbl">FUEL · L</div></div>
+      <div class="gauge small"><canvas id="gVsi" width="100" height="100"></canvas><div class="glbl">VSI · FPM</div></div>
+      <div class="gauge small"><canvas id="gTurn" width="100" height="100"></canvas><div class="glbl">TURN</div></div>
+      <div class="side">THR <b id="ckThr">46%</b><br>FUEL <b id="ckFuel">69%</b><br>HULL <b id="ckHull">96%</b><br>GEAR <b id="ckGear">UP</b><br>FLAPS <b id="ckFlp">T/O</b></div>
+    </div>
+    <svg id="yoke" width="130" height="26" viewBox="0 0 130 26">
+      <path d="M 8 8 Q 65 -4 122 8" fill="none" stroke="#39415a" stroke-width="7" stroke-linecap="round"/>
+      <path d="M 8 8 Q 65 -4 122 8" fill="none" stroke="#4a5570" stroke-width="2" stroke-linecap="round"/>
+      <rect x="58" y="7" width="14" height="17" rx="3" fill="#232a3a" stroke="#39415a"/>
+    </svg>
   </div>
 </div>
 

@@ -524,16 +524,16 @@ export function createWorld(scene, seed = 1) {
 
   // ---- gold drop beam over the village ----
   const beamGroup = new THREE.Group();
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(5, 9, 260, 16, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xffc040, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 4.5, 260, 16, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffc040, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
   beam.position.y = 130; beamGroup.add(beam);
-  const beamCore = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.5, 260, 12, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+  const beamCore = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.75, 260, 12, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
   beamCore.position.y = 130; beamGroup.add(beamCore);
   const beamGlow = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: glowTex, color: 0xffc050, transparent: true, opacity: 0.9, depthWrite: false,
+    map: glowTex, color: 0xffc050, transparent: true, opacity: 0.5, depthWrite: false,
   }));
-  beamGlow.scale.set(120, 120, 1); beamGlow.position.y = 12; beamGroup.add(beamGlow);
+  beamGlow.scale.set(60, 60, 1); beamGlow.position.y = 12; beamGroup.add(beamGlow);
   beamGroup.position.set(VILLAGE.x, heightAt(VILLAGE.x, VILLAGE.z), VILLAGE.z);
   beamGroup.visible = false;
   scene.add(beamGroup);
@@ -547,9 +547,33 @@ export function createWorld(scene, seed = 1) {
   scene.add(parkLight); scene.add(parkLight.target);
 
   let presetName = 'golden';
+  // lightning flash: base preset colours are remembered so flash(f) can
+  // brighten the sky toward white and restore it exactly at f = 0
+  const baseSky = {
+    zenith: SKY_PRESETS.golden.zenith.clone(), mid: SKY_PRESETS.golden.mid.clone(),
+    horizon: SKY_PRESETS.golden.horizon.clone(), fog: SKY_PRESETS.golden.fog.clone(),
+    cloud: new THREE.Color(SKY_PRESETS.golden.cloudTint),
+    stormCloud: new THREE.Color(0x4a4a5e), // storm masses keep their own dark base
+    sunI: SKY_PRESETS.golden.sunI, hemiI: SKY_PRESETS.golden.hemiI,
+  };
+  const WHITE = new THREE.Color(0xffffff);
+  function flash(f) {
+    f = Math.max(0, Math.min(1, f));
+    skyUniforms.zenith.value.copy(baseSky.zenith).lerp(WHITE, f * 0.55);
+    skyUniforms.mid.value.copy(baseSky.mid).lerp(WHITE, f * 0.55);
+    skyUniforms.horizon.value.copy(baseSky.horizon).lerp(WHITE, f * 0.5);
+    scene.fog.color.copy(baseSky.fog).lerp(WHITE, f * 0.4);
+    sun.intensity = baseSky.sunI + f * 2.0;
+    hemi.intensity = baseSky.hemiI + f * 1.4;
+    for (const c of clouds) for (const s of c.children) s.material.color.copy(baseSky.cloud).lerp(WHITE, f * 0.5);
+    for (const s of stormGroup.children) s.material.color.copy(baseSky.stormCloud).lerp(WHITE, f * 0.45);
+  }
   function setPreset(name) {
     presetName = name;
     const p = SKY_PRESETS[name] || SKY_PRESETS.golden;
+    baseSky.zenith.copy(p.zenith); baseSky.mid.copy(p.mid); baseSky.horizon.copy(p.horizon);
+    baseSky.fog.copy(p.fog); baseSky.cloud.setHex(p.cloudTint);
+    baseSky.sunI = p.sunI; baseSky.hemiI = p.hemiI;
     skyUniforms.zenith.value.copy(p.zenith);
     skyUniforms.mid.value.copy(p.mid);
     skyUniforms.horizon.value.copy(p.horizon);
@@ -600,7 +624,7 @@ export function createWorld(scene, seed = 1) {
   }
 
   return {
-    sunDir, heightAt, setPreset, update, showRings, showNightRings, hideRings,
+    sunDir, heightAt, setPreset, flash, update, showRings, showNightRings, hideRings,
     rings, nightRings, beamGroup, stripGroup, villageLights,
     get preset() { return presetName; },
     buildEnvironment(renderer) {
